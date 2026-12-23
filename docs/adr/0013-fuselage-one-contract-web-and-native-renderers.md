@@ -89,7 +89,7 @@ for both platforms. Where it can't, in L1, L3 and the few L2 components that dif
     `--rcx-color-<key>`. There is no run-time Tamagui theme object.
 12. **Tamagui is an implementation detail.** Nothing outside L1 names it: not component code, the public types, or
     what a consumer installs or configures. Only L1 and the build tooling may import `@tamagui/*`. Components take
-    `View`, `Text` and `styled` from `packages/fuselage/src/primitives`.
+    `View`, `Text`, `styled` and `Pressable` from `packages/fuselage/src/primitives`.
 
 ### Requirements from the spikes
 

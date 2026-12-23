@@ -1,8 +1,8 @@
 import { ariaAndDataAttributes } from '../../helpers/ariaAndDataAttributes';
 import { prependClassName } from '../../helpers/prependClassName';
 import { styled, Text } from '../../primitives';
+import { iconCharacter, iconClassName } from '../../primitives/Icon/iconGlyph';
 import type { WebGlyphProps } from '../../types/WebAttributes';
-import { iconCharacter, iconClassName } from '../Icon/iconGlyph';
 import type { FramedIconContract } from './FramedIcon.contract';
 import { framedIconKinds } from './FramedIcon.contract';
 

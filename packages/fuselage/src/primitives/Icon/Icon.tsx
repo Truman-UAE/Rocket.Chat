@@ -1,7 +1,8 @@
 import { ariaAndDataAttributes } from '../../helpers/ariaAndDataAttributes';
 import { prependClassName } from '../../helpers/prependClassName';
-import { styled, Text } from '../../primitives';
 import type { WebGlyphProps } from '../../types/WebAttributes';
+import { styled } from '../styled';
+import { Text } from '../Text';
 import type { IconContract } from './Icon.contract';
 import { iconCharacter, iconClassName } from './iconGlyph';
 

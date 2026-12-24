@@ -69,7 +69,7 @@ describe.each([
 		const room = createFakeRoom({ _id: rid, t: type, name, fname });
 		const routeName = source === 'cache' ? 'cached-alias' : name;
 		const subscription = createFakeSubscription({ rid, t: type, name: routeName, fname, open: true });
-		const getRoom = jest.fn().mockReturnValue(room);
+		const getRoom = jest.fn().mockReturnValue({ room });
 		const navigate = jest.fn();
 		alreadyReady = source === 'cache';
 		if (source === 'cache') {
@@ -80,7 +80,7 @@ describe.each([
 		const wrapper = mockAppRoot()
 			.withJohnDoe()
 			.withPermission('preview-c-room')
-			.withMethod('getRoomByTypeAndName', getRoom)
+			.withEndpoint('GET', '/v1/rooms.getByTypeAndName', getRoom)
 			.withRouter({
 				getRouteName: () => route,
 				getRouteParameters: () => ({ name: rid, tab: 'thread', context: 'parent' }),

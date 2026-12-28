@@ -10,7 +10,7 @@ import type {
 	TextStylePropsBase,
 	View,
 } from '@tamagui/core';
-import type { ReactElement, ReactNode, Ref } from 'react';
+import type { AriaRole, ReactElement, ReactNode, Ref } from 'react';
 
 import type { TextFieldProps } from './TextField/TextField';
 
@@ -34,7 +34,7 @@ type PlaceholderStyle = { placeholderTextColor?: TextStyle['color'] };
 export type FrameProps<TVariants, TKind extends FrameKind> = {
 	box: BoxProps<TVariants>;
 	text: TextProps<TVariants> & { ref?: Ref<TamaguiTextElement> };
-	image: BoxProps<TVariants> & { src?: string; alt?: string; children?: never };
+	image: Omit<BoxProps<TVariants>, 'role'> & { src?: string; alt?: string; role?: AriaRole; children?: never };
 	field: Omit<TextProps<TVariants>, keyof TextFieldProps> & PlaceholderStyle & TextFieldProps & { children?: never };
 }[TKind];
 

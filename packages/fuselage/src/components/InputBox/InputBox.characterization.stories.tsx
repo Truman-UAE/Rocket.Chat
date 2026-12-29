@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { createRef, useState } from 'react';
+import { type ComponentProps, createRef, useState } from 'react';
 import { expect, fireEvent, fn, userEvent, waitFor } from 'storybook/test';
 
-import { ariaSnapshot, classContract, expectForwards } from '../../testing/g0';
+import { ariaSnapshot, classContract, expectForwards, hasRealKeys, typeKeys } from '../../testing/g0';
 import { EmailInput } from '../EmailInput';
 import { NumberInput } from '../NumberInput';
 import { PasswordInput } from '../PasswordInput';
@@ -199,6 +199,41 @@ function ChangeHarness() {
 			<output data-testid='mirror'>{value}</output>
 		</>
 	);
+}
+
+export const TypingInControlledFields: Story = {
+	render: () => (
+		<>
+			<ControlledInput type='email' aria-label='email' />
+			<ControlledInput type='url' aria-label='url' />
+			<ControlledInput type='number' aria-label='number' min={10} />
+			<ControlledInput type='date' aria-label='date' min='2020-01-01' />
+			<ControlledInput type='text' aria-label='required' required />
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		if (!hasRealKeys()) return;
+
+		// Each field turns valid or invalid halfway through its text, which is when a controlled value can lose a keystroke
+		const [email, url, number, date, required] = [...canvasElement.querySelectorAll('input')];
+		await typeKeys(email, 'a@gmail.com');
+		await typeKeys(url, 'https://rocket.chat');
+		await typeKeys(number, '15');
+		// Reads the same whether the locale puts the day or the month first
+		await typeKeys(date, '12122025');
+		await typeKeys(required, 'abc');
+
+		const values = [email, url, number, date, required].map((input) => `${input.ariaLabel}: ${input.value}`);
+		await expect(values.join('\n')).toBe(
+			['email: a@gmail.com', 'url: https://rocket.chat', 'number: 15', 'date: 2025-12-12', 'required: abc'].join('\n'),
+		);
+	},
+};
+
+function ControlledInput(props: ComponentProps<typeof InputBox>) {
+	const [value, setValue] = useState('');
+
+	return <InputBox {...props} value={value} onChange={(event) => setValue(event.currentTarget.value)} />;
 }
 
 export const Types: Story = {

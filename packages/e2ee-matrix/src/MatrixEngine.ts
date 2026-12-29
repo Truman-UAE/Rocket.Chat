@@ -1137,9 +1137,12 @@ export function startMatrix(publish = false) {
 			refreshMatrixQuotes();
 		},
 	);
-	for (const message of getMatrixHost().messages.all()) {
+	const track = (message: MatrixMessage) => {
 		if (message.e2e === 'pending' && message.content?.algorithm === MEGOLM_ALGORITHM) pending.add(message._id);
-	}
+		return message;
+	};
+	for (const message of getMatrixHost().messages.all()) track(message);
+	getMatrixHost().threads.update(track);
 	if (publish || pending.size) {
 		void session.connect().catch(() => {
 			if (active === session) console.warn('Matrix device unavailable');

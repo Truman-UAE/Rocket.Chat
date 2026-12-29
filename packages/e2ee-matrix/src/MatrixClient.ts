@@ -4,6 +4,7 @@ import { getMatrixHost } from './host.js';
 import type * as Engine from './MatrixEngine.js';
 import type { MatrixMessage } from './MatrixFailures.js';
 import { isPrivateMatrixRoom, matrixMediaLimit } from './MatrixRoom.js';
+import { onMatrixWake } from './MatrixWake.js';
 import { getMatrixStorage } from './storage.js';
 
 export type { MatrixDeviceList, MatrixRoomContext, MatrixSendAttempt, VerificationAction, VerificationState } from './MatrixEngine.js';
@@ -12,8 +13,7 @@ export { isPrivateMatrixRoom, matrixMediaLimit };
 
 let engine: typeof Engine | undefined;
 let loading: Promise<typeof Engine> | undefined;
-let startSession: (() => Promise<void>) | undefined;
-let running = false;
+let current: Login | undefined;
 
 // The WebAssembly bindings are too large for people who never open a Matrix room to wait for them at startup.
 const load = () => {
@@ -30,71 +30,112 @@ const load = () => {
 	return loading;
 };
 
-type Session = ReturnType<typeof Engine.startMatrix>;
+/** The login a session was asked for, while its engine loads and after. */
+type Login = {
+	token: string | null;
+	session?: ReturnType<typeof Engine.startMatrix>;
+	stopped: boolean;
+	start: () => Promise<void>;
+	receive: (message: MatrixMessage) => Promise<MatrixMessage>;
+};
 
 const isUnread = ({ t, e2e, content }: MatrixMessage) => t === 'e2e' && e2e !== 'done' && content?.algorithm === MEGOLM_ALGORITHM;
+
+/** Runs the callback once, at the first sign that the network is back or that someone is looking. */
+const onceReachable = (callback: () => void) => {
+	const run = () => {
+		off();
+		callback();
+	};
+	const offWake = onMatrixWake(run);
+	const visible = () => {
+		if (!document.hidden) run();
+	};
+	const off = () => {
+		offWake();
+		window.removeEventListener('online', run);
+		document.removeEventListener('visibilitychange', visible);
+	};
+	window.addEventListener('online', run);
+	document.addEventListener('visibilitychange', visible);
+	return off;
+};
 
 /**
  * Starts the session for the current login. Operations called after this one wait for it.
  * A login that neither publishes a device nor has one waits for the first Matrix message or operation.
  */
 export const startMatrix = (publish = false) => {
-	let session: Session | undefined;
+	const storage = getMatrixStorage();
+	const host = getMatrixHost();
 	let starting: Promise<void> | undefined;
-	let stopped = false;
+	let offRetry: (() => void) | undefined;
 
-	const start = () => {
-		starting ??= load().then(
-			({ startMatrix }) => {
-				if (stopped) return;
-				session = startMatrix(publish);
-				running = true;
-			},
-			() => {
-				console.warn('Matrix encryption could not be loaded');
-				starting = undefined;
-				if (!stopped) window.addEventListener('online', start, { once: true });
-			},
-		);
-		return starting;
+	const login: Login = {
+		token: storage.getLiveLoginToken(),
+		stopped: false,
+		start: () => {
+			starting ??= load().then(
+				({ startMatrix }) => {
+					if (storage.getLiveLoginToken() !== login.token) login.stopped = true;
+					if (login.stopped) return;
+					offRetry?.();
+					login.session = startMatrix(publish);
+				},
+				() => {
+					console.warn('Matrix encryption could not be loaded');
+					starting = undefined;
+					offRetry?.();
+					if (!login.stopped) offRetry = onceReachable(() => void login.start());
+				},
+			);
+			return starting;
+		},
+		receive: async (message) => {
+			await login.start();
+			if (storage.getLiveLoginToken() !== login.token) return message;
+			// The same login can restart its session while a message waits for the engine.
+			if (login.stopped) return current?.token === login.token ? current.receive(message) : message;
+			return login.session ? login.session.receive(message) : message;
+		},
 	};
 
-	const offReceive = getMatrixHost().onMessageReceived(async (message) => {
-		if (!isUnread(message)) return message;
-		await start();
-		return session ? session.receive(message) : message;
-	});
-	startSession = start;
-	if (publish || getMatrixStorage().get('MATRIX_DEVICE') || Array.from(getMatrixHost().messages.all()).some(isUnread)) void start();
+	const offReceive = host.onMessageReceived(async (message) => (isUnread(message) ? login.receive(message) : message));
+	current = login;
+	if (publish || storage.get('MATRIX_DEVICE') || Array.from(host.messages.all()).some(isUnread)) void login.start();
 
 	return () => {
-		stopped = true;
-		if (startSession === start) {
-			startSession = undefined;
-			running = false;
-		}
-		window.removeEventListener('online', start);
+		login.stopped = true;
+		offRetry?.();
 		offReceive();
-		session?.stop();
+		if (current === login) {
+			current = undefined;
+			// Text can be queued before the engine is there to clear it.
+			if (!login.session) host.outbox.clear();
+		}
+		login.session?.stop();
 	};
 };
 
 const ready = async () => {
-	void startSession?.();
-	return load();
+	const login = current;
+	void login?.start();
+	const module = await load();
+	if (current !== login || (login && !login.session)) throw new Error('Matrix session ended');
+	return module;
 };
 
 /** Tells whether the session, or the one still loading, belongs to the login that was current when this was called. */
 export const captureMatrixLogin: typeof Engine.captureMatrixLogin = () => {
-	if (engine && running) return engine.captureMatrixLogin();
-	const start = startSession;
-	const token = getMatrixStorage().getLiveLoginToken();
-	if (!start || !token) return () => false;
+	const login = current;
+	if (engine && login?.session) return engine.captureMatrixLogin();
+	if (!login?.token) return () => false;
 	let started: (() => boolean) | undefined;
-	void start().then(() => {
-		if (startSession === start && running) started = engine?.captureMatrixLogin();
+	void login.start().then(() => {
+		if (current === login && login.session) started = engine?.captureMatrixLogin();
 	});
-	return () => (started ? started() : startSession === start && getMatrixStorage().getLiveLoginToken() === token);
+	return () =>
+		current === login && !login.stopped && getMatrixStorage().getLiveLoginToken() === login.token && (started ? started() : true);
 };
 
 // Nothing was sent before the engine was loaded, so there is nothing to acknowledge.

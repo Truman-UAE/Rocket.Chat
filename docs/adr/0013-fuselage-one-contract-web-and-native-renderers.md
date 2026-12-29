@@ -87,10 +87,10 @@ for both platforms. Where it can't, in L1, L3 and the few L2 components that dif
     `PaletteStyleTag` stays the only run-time palette writer and emits both variable families on the scope selectors
     it uses today: the theme keys a frame reads, `--rcx-<key>`, and the palette variables the stylesheets read,
     `--rcx-color-<key>`. There is no run-time Tamagui theme object.
-12. **Tamagui is an implementation detail.** Nothing outside L1 names it: not component code, the public types, or
-    what a consumer installs or configures. Only L1 and the build tooling may import `@tamagui/*`. Components take
-    `View`, `Text`, `Image`, `TextField`, `styled`, `Pressable`, `Icon`, `Overlay` and `ScrollArea` from
-    `packages/fuselage/src/primitives`.
+12. **Tamagui is an implementation detail.** Nothing outside L1 names it: not component code, the public types, or a
+    consumer's code. A consumer may list `@tamagui/core` in its manifest (decision 7), but never imports or configures
+    it. Only L1 and the build tooling may import `@tamagui/*`. Components take `View`, `Text`, `Image`, `TextField`,
+    `styled`, `Pressable`, `Icon`, `Overlay` and `ScrollArea` from `packages/fuselage/src/primitives`.
 
 ### Requirements from the spikes
 
@@ -169,8 +169,6 @@ Tamagui stays, isolated behind L1, so leaving it later touches one layer.
 
 ## Open
 
-- Decision 7 makes `@tamagui/core` a peer dependency that a React Native app installs itself, which decision 12 rules
-  out. How the native build keeps one runtime without naming Tamagui to its consumer is to be defined.
 - The release that carries the Custom CSS release note and starts the `onClick` deprecation with its codemod: to be
   defined.
 - Shorten theme keys below Tamagui's 41-character limit so the patch that keeps full variable names can be dropped.

@@ -5,6 +5,7 @@ export * from './DotLeader';
 export * from './CustomFieldsForm';
 export { PasswordVerifierList } from './PasswordVerifier/PasswordVerifierList';
 export * from './PasswordVerifier/PasswordVerifier';
+export { default as DeviceIcon, type DeviceIconProps } from './DeviceIcon';
 export { default as TextSeparator } from './TextSeparator';
 export * from './TooltipComponent';
 export * as UserStatus from './UserStatus';

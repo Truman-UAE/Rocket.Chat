@@ -1,4 +1,5 @@
-import type * as MatrixLoginModule from '../lib/e2ee/matrix/MatrixLogin';
+import type * as MatrixLoginModule from '@rocket.chat/e2ee-matrix/MatrixLogin';
+
 import type * as StorageModule from '../lib/sdk/storage';
 import type * as UserModule from '../lib/user';
 import type * as AccountsModule from './accounts';
@@ -13,7 +14,7 @@ jest.mock('../lib/RestApiClient', () => ({
 	APIClient: { post: (...args: unknown[]) => mockRestLogin(...args) },
 }));
 
-jest.mock('../lib/e2ee/matrix/MatrixStorage', () => ({ clearMatrixLogin: mockClearMatrixLogin }));
+jest.mock('@rocket.chat/e2ee-matrix/MatrixStorage', () => ({ clearMatrixLogin: mockClearMatrixLogin }));
 
 jest.mock('../lib/sdk/ddpSdk', () => ({
 	adoptAccountFromMeteorLoginResult: mockAdopt,
@@ -37,7 +38,7 @@ const loadAccounts = (backend: 'local' | 'session' = 'local') => {
 		const storage = jest.requireActual<typeof StorageModule>('../lib/sdk/storage');
 		storage.setStorageBackend(backend);
 		const { useUserIdStore } = jest.requireActual<typeof UserModule>('../lib/user');
-		const matrix = jest.requireActual<typeof MatrixLoginModule>('../lib/e2ee/matrix/MatrixLogin');
+		const matrix = jest.requireActual<typeof MatrixLoginModule>('@rocket.chat/e2ee-matrix/MatrixLogin');
 		loaded = { useUserIdStore, accounts: jest.requireActual<typeof AccountsModule>('./accounts'), storage, matrix };
 	});
 	return loaded;

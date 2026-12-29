@@ -322,6 +322,12 @@
 			}
 		},
 		{
+			"files": ["packages/e2ee-matrix/**/*"],
+			"env": {
+				"browser": true
+			}
+		},
+		{
 			"files": ["packages/livechat/**/*"],
 			"globals": {
 				"AsyncDisposableStack": "readonly",

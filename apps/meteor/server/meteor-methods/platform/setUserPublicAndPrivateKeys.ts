@@ -21,10 +21,16 @@ export const setUserPublicAndPrivateKeysMethod = async (
 		}
 	}
 
-	await Users.setE2EPublicAndPrivateKeysByUserId(userId, {
+	const { matchedCount } = await Users.setE2EPublicAndPrivateKeysByUserId(userId, {
 		private_key: keyPair.private_key,
 		public_key: keyPair.public_key,
 	});
+
+	if (!matchedCount) {
+		throw new ClientSafeError('error-keys-already-set', 'Keys already set', {
+			method: 'e2e.setUserPublicAndPrivateKeys',
+		});
+	}
 
 	const subscribedRoomIds = await Rooms.getSubscribedRoomIdsWithoutE2EKeys(userId);
 	await Rooms.addUserIdToE2EEQueueByRoomIds(subscribedRoomIds, userId);

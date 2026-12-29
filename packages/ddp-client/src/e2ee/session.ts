@@ -566,6 +566,22 @@ export class E2ESession extends Emitter<E2ESessionEvents> {
 			return;
 		}
 
+		const locks = globalThis.navigator?.locks;
+		if (this.db_private_key || !locks) {
+			await this.continueStart(generation);
+			return;
+		}
+
+		await locks.request(`e2ee-keys-${userId}`, async () => {
+			if (this.isStale(generation)) {
+				return;
+			}
+			await this.loadKeysFromDB(generation);
+			await this.continueStart(generation);
+		});
+	}
+
+	private async continueStart(generation: number): Promise<void> {
 		const keys = await this.failingAsError(generation, () => this.loadStoredKeys(generation));
 		if (this.isStale(generation)) {
 			return;
@@ -677,7 +693,19 @@ export class E2ESession extends Emitter<E2ESessionEvents> {
 			if (this.isStale(generation)) {
 				return;
 			}
-			await this.persistKeys(keys, password, generation);
+			try {
+				await this.persistKeys(keys, password, generation);
+			} catch (error) {
+				if (this.isStale(generation)) {
+					return;
+				}
+				await this.loadKeysFromDB(generation);
+				if (!this.db_private_key || this.db_public_key === keys.public_key) {
+					throw error;
+				}
+				await this.continueStart(generation);
+				return;
+			}
 			if (this.isStale(generation)) {
 				return;
 			}

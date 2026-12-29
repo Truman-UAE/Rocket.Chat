@@ -2476,7 +2476,10 @@ export class UsersRaw extends BaseRaw<IUser, DefaultFields<IUser>> implements IU
 
 	setE2EPublicAndPrivateKeysByUserId(userId: IUser['_id'], { public_key, private_key }: { public_key: string; private_key: string }) {
 		return this.updateOne(
-			{ _id: userId },
+			{
+				_id: userId,
+				$or: [{ 'e2e.public_key': { $in: [null, '', public_key] } }, { 'e2e.private_key': { $in: [null, ''] } }],
+			},
 			{
 				$set: {
 					'e2e.public_key': public_key,

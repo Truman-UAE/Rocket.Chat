@@ -13,21 +13,21 @@ export type EmergencyWipeLockout = {
 };
 
 export function computeEmergencyWipeLockout({
-	failedAttempts,
-	lastFailedAt,
+	attempts,
+	lastAttemptAt,
 	now,
 }: {
-	failedAttempts: number;
-	lastFailedAt: Date | null;
+	attempts: number;
+	lastAttemptAt: Date | null;
 	now: Date;
 }): EmergencyWipeLockout {
-	if (failedAttempts < EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS || !lastFailedAt) {
+	if (attempts < EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS || !lastAttemptAt) {
 		return { locked: false, retryAfterSeconds: 0 };
 	}
 
-	const exponent = failedAttempts - EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS;
+	const exponent = attempts - EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS;
 	const lockoutMs = Math.min(EMERGENCY_WIPE_MAX_LOCKOUT_MS, EMERGENCY_WIPE_BASE_LOCKOUT_MS * 2 ** exponent);
-	const remainingMs = lastFailedAt.getTime() + lockoutMs - now.getTime();
+	const remainingMs = lastAttemptAt.getTime() + lockoutMs - now.getTime();
 
 	if (remainingMs <= 0) {
 		return { locked: false, retryAfterSeconds: 0 };
@@ -49,7 +49,7 @@ export async function getEmergencyWipeLockout(ip: string, now: Date): Promise<Em
 	const lastSuccess = await ServerEvents.findLastEventByType('emergency-wipe.performed');
 	const since = lastSuccess && lastSuccess.ts > windowStart ? lastSuccess.ts : windowStart;
 
-	const [failedAttempts, lastFailed, globalFailedAttempts, lastGlobalFailed] = await Promise.all([
+	const [attempts, lastAttempt, globalAttempts, lastGlobalAttempt] = await Promise.all([
 		ServerEvents.countEventsByTypeAndIpSince('emergency-wipe.attempt', ip, since),
 		ServerEvents.findLastEventByTypeAndIp('emergency-wipe.attempt', ip),
 		ServerEvents.countEventsByTypeSince('emergency-wipe.attempt', since),
@@ -58,13 +58,13 @@ export async function getEmergencyWipeLockout(ip: string, now: Date): Promise<Em
 
 	return mostRestrictiveLockout(
 		computeEmergencyWipeLockout({
-			failedAttempts,
-			lastFailedAt: lastFailed?.ts ?? null,
+			attempts,
+			lastAttemptAt: lastAttempt?.ts ?? null,
 			now,
 		}),
 		computeEmergencyWipeLockout({
-			failedAttempts: globalFailedAttempts,
-			lastFailedAt: lastGlobalFailed?.ts ?? null,
+			attempts: globalAttempts,
+			lastAttemptAt: lastGlobalAttempt?.ts ?? null,
 			now,
 		}),
 	);

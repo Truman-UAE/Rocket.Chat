@@ -32,3 +32,7 @@ and safe to retry. Requirement and decisions: [`REQ-003.md`](../custom/requireme
 - Hidden message metadata remains in the database and can affect message-based analytics; `lm` is kept.
 - Password length limits (8–256) are duplicated in the request schema and the admin form; the e2e spec
   expects an unset password and needs a fresh DB (or cleared `Custom_EmergencyWipe_PasswordHash`) to rerun.
+- The wiped content field list is hand-maintained in two places in `Messages` (filter conditions and
+  `$unset` map); adding a content field requires updating both.
+- API coverage lives in the Playwright e2e and service unit tests; there is no dedicated
+  `tests/end-to-end/api/emergency-wipe.ts` file yet.

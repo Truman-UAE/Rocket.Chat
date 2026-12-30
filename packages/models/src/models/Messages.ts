@@ -2013,12 +2013,7 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 		);
 	}
 
-	findTrashFileRefs(): FindCursor<Pick<IMessage, 'file' | 'files'>> {
-		const cursor = this.trashFind({}, { projection: { file: 1, files: 1 } });
-		if (cursor) {
-			return cursor;
-		}
-
-		return this.find<Pick<IMessage, 'file' | 'files'>>({ _id: { $in: [] } }, { projection: { file: 1, files: 1 } });
+	findTrashFileRefs(): FindCursor<Pick<IMessage, 'file' | 'files'>> | undefined {
+		return this.trashFind({}, { projection: { file: 1, files: 1 } });
 	}
 }

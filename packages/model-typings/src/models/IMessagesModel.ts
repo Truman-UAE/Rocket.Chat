@@ -380,7 +380,7 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 		limit: number,
 	): Promise<Pick<IMessage, '_id' | 'rid' | 'file' | 'files' | '_hidden'>[]>;
 	clearContentByIds(ids: string[]): Promise<UpdateResult>;
-	findTrashFileRefs(): FindCursor<Pick<IMessage, 'file' | 'files'>>;
+	findTrashFileRefs(): FindCursor<Pick<IMessage, 'file' | 'files'>> | undefined;
 	findByDiscussionIdsOrQuotingInRoomIds<
 		T extends Document = IMessage,
 		O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>,

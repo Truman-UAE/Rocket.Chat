@@ -14,6 +14,8 @@ is deleted at each clear point, then the next clear point is scheduled one TTL l
   same value keeps the existing `nextClearAt`, or schedules one if a legacy room has none.
   Turning the TTL off unsets `disappearing`, so remaining messages stay and no further clear is
   scheduled.
+- An upgrade migration schedules a clear point for rooms that already carry a TTL but no
+  `nextClearAt`, one TTL after the migration runs.
 - Messages carry no per-message expiry; a message lives until the room's next clear point.
   This applies to messages sent before the TTL was enabled as well as messages sent after it.
 - A worker runs every 60 seconds (2 seconds under `TEST_MODE=true`, overridable with
@@ -35,10 +37,9 @@ the worker from running. While `false`, rooms keep their stored TTL and `nextCle
 ## Gaps
 
 - Rooms saved before the room-clear behaviour that carry `disappearing.ttlDays` without
-  `disappearing.nextClearAt` are not cleared until their TTL is saved again (changing it in the
-  UI, or calling `rooms.saveRoomSettings` with the same value); no migration backfills the
-  clear point. Any legacy `expiresAt` values already stored on messages are ignored; those
-  messages are deleted at the room's next clear.
+  `disappearing.nextClearAt` get their first clear one TTL after the upgrade migration runs,
+  not one TTL after the TTL was originally set. Any legacy `expiresAt` values already stored
+  on messages are ignored; those messages are deleted at the room's next clear.
 - A clear deletes and broadcasts every message of the room in one pass rather than in batches;
   a very large room holds all deleted message ids in memory and sends them in one
   `notify.deleteMessageBulk` event.

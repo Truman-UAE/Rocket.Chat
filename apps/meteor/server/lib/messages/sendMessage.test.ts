@@ -253,6 +253,16 @@ describe('sendMessage', () => {
 		expect(writes.insertOne[0][0]).to.not.have.property('expiresAt');
 	});
 
+	it('should not set expiresAt when upserting an existing message', async () => {
+		getSetting.withArgs('Custom_DisappearingMessages_Enabled').returns(true);
+		const ts = new Date('2026-01-01T00:00:00.000Z');
+		const roomWithTtl = { ...room, disappearing: { ttlDays: 1 } };
+
+		await sendMessage(user, { _id: 'message-id', msg: 'hello', ts }, roomWithTtl, { upsert: true });
+
+		expect(writes.updateOne[0][1].$set).to.not.have.property('expiresAt');
+	});
+
 	it('should read the room TTL when callers pass only a room id', async () => {
 		getSetting.withArgs('Custom_DisappearingMessages_Enabled').returns(true);
 		findRoomById.resolves({ _id: room._id, disappearing: { ttlDays: 2 } });

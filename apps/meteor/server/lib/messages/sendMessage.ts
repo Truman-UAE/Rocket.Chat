@@ -193,9 +193,7 @@ export function prepareMessageObject(
 	}
 }
 
-async function getDisappearingTtlDays(
-	room: { _id?: string; msgs?: number; disappearing?: { ttlDays?: number } } | undefined,
-): Promise<number> {
+async function getDisappearingTtlDays(room: Partial<Pick<IRoom, '_id' | 'msgs' | 'disappearing'>> | undefined): Promise<number> {
 	if (settings.get<boolean>('Custom_DisappearingMessages_Enabled') === false) {
 		return 0;
 	}
@@ -257,11 +255,6 @@ export const sendMessage = async function (user: any, message: any, room: any, o
 		return;
 	}
 
-	const ttlDays = await getDisappearingTtlDays(room);
-	if (ttlDays > 0) {
-		message.expiresAt = new Date(new Date(message.ts).getTime() + ttlDays * 24 * 60 * 60 * 1000);
-	}
-
 	if (message._id && upsert) {
 		const { _id } = message;
 		delete message._id;
@@ -278,6 +271,10 @@ export const sendMessage = async function (user: any, message: any, room: any, o
 		const messageAlreadyExists = message._id && (await Messages.findOneById(message._id, { projection: { _id: 1 } }));
 		if (messageAlreadyExists) {
 			return;
+		}
+		const ttlDays = await getDisappearingTtlDays(room);
+		if (ttlDays > 0) {
+			message.expiresAt = new Date(new Date(message.ts).getTime() + ttlDays * 24 * 60 * 60 * 1000);
 		}
 		const { insertedId } = await Messages.insertOne(message);
 		message._id = insertedId;

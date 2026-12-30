@@ -19,4 +19,5 @@ Users can lock the web/desktop client with a password of their own after a perio
 - PBKDF2 uses 310k iterations and the minimum password length is 6, both below current OWASP guidance (600k / 8); kept per the Gate 1 decision, and the record stores `iterations` so the work factor can be raised without invalidating existing hashes.
 - System sleep locks on return (wall-clock based); moving the system clock backwards can delay locking.
 - Disabling `Custom_AppLock_Enabled` hides and ignores the lock without freeing the stored record; re-enabling the flag applies the stored record again.
+- Logout keeps every user's `Custom_AppLock*` keys on the device, so on a shared browser a later user (or a script on the origin) can read earlier users' salt/hash records; the lock is UI-only and clearable.
 - Only English strings are added; other locales fall back to `en`.

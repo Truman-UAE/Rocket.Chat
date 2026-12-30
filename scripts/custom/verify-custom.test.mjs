@@ -296,6 +296,23 @@ test('cli: script invoked through a symlink still runs', () => {
 	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x\.ts/);
 });
 
+test('cli: untracked EE changes are checked before committing', () => {
+	const repo = gitFixture();
+	write(repo.root, 'ee/x.ts', 'export {};\n');
+	const result = repo.run();
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x\.ts/);
+});
+
+test('cli: paths containing quotes or newlines are not skipped', () => {
+	const repo = gitFixture();
+	write(repo.root, 'ee/q"z.ts', 'export {};\n');
+	repo.commit('quoted path');
+	const result = repo.run();
+	assert.equal(result.status, 1);
+	assert.ok(result.stdout.includes('touches EE path: ee/q"z.ts'));
+});
+
 test('cli: added custom e2e spec must contain a test', () => {
 	const repo = gitFixture();
 	write(repo.root, 'apps/meteor/tests/e2e/custom/req-009.spec.ts', '');

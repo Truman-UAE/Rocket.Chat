@@ -81,15 +81,26 @@ export const checkCustomTests = (root, { changedFiles, addedFiles }) => {
 const git = (root, args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });
 
 export const getChangedFiles = (root, base) => {
-	const diff = (...extra) =>
-		git(root, ['-c', 'core.quotepath=false', 'diff', '--no-renames', '--name-only', ...extra, `${base}...HEAD`]);
-	const committed = diff()
-		.split('\n')
-		.filter(Boolean);
-	const added = diff('--diff-filter=A')
-		.split('\n')
-		.filter(Boolean);
-	return { changedFiles: committed, addedFiles: added };
+	const diff = (rev, ...extra) =>
+		git(root, ['-c', 'core.quotepath=false', 'diff', '--no-renames', '--name-only', '-z', ...extra, rev]);
+	const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z']);
+	const split = (out) => out.split('\0').filter(Boolean);
+	return {
+		changedFiles: [
+			...new Set([
+				...split(diff(`${base}...HEAD`)),
+				...split(diff('HEAD')),
+				...split(untracked),
+			]),
+		],
+		addedFiles: [
+			...new Set([
+				...split(diff(`${base}...HEAD`, '--diff-filter=A')),
+				...split(diff('HEAD', '--diff-filter=A')),
+				...split(untracked),
+			]),
+		],
+	};
 };
 
 export const hasAllowEeMarker = (root, base, prBody = '') => {

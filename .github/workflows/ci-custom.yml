@@ -23,7 +23,12 @@ jobs:
         with:
           node-version: '26'
       - name: Run custom guardrails
-        run: node scripts/custom/verify-custom.mjs --base "$BASE"
+        run: |
+          base="$BASE"
+          if [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git rev-parse --verify HEAD^ 2>/dev/null || echo origin/main)"
+          fi
+          node scripts/custom/verify-custom.mjs --base "$base"
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}

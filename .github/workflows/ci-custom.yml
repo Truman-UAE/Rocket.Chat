@@ -22,8 +22,9 @@ jobs:
         with:
           node-version: '26'
       - name: Run custom guardrails
-        run: node scripts/custom/verify-custom.mjs
+        run: node scripts/custom/verify-custom.mjs --base "$BASE"
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'origin/main' }}
       - name: Test guardrail script
         run: node --test scripts/custom/verify-custom.test.mjs

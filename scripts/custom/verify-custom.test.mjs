@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { checkBoundary, checkCustomTests, checkReqDocs } from './verify-custom.mjs';
@@ -16,11 +16,17 @@ const write = (root, path, content) => {
 	writeFileSync(join(root, path), content);
 };
 
+const roots = [];
 const fixture = (files) => {
 	const root = mkdtempSync(join(tmpdir(), 'verify-custom-'));
+	roots.push(root);
 	for (const [path, content] of Object.entries(files)) write(root, path, content);
 	return root;
 };
+
+after(() => {
+	for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
 
 const reqDoc = (id) =>
 	[
@@ -203,6 +209,17 @@ test('cli: --allow-ee bypasses boundary and --skip-test-check skips test heurist
 	const skipped = repo.run(['--allow-ee', '--skip-test-check']);
 	assert.equal(skipped.status, 0);
 	assert.match(skipped.stdout, /SKIP custom-tests/);
+});
+
+test('cli: empty or missing --base fails instead of passing vacuously', () => {
+	const repo = gitFixture();
+	write(repo.root, 'ee/x.ts', 'export {};\n');
+	repo.commit('ee');
+	for (const args of [['--base='], ['--base']]) {
+		const result = repo.run(args);
+		assert.equal(result.status, 1);
+		assert.match(result.stdout, /FAIL args: --base requires a non-empty ref/);
+	}
 });
 
 test('cli: added custom e2e spec must contain a test', () => {

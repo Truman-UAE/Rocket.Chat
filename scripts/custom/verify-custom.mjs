@@ -100,9 +100,10 @@ const parseArgs = (argv) => {
 		const arg = argv[i];
 		if (arg === '--allow-ee') options.allowEe = true;
 		else if (arg === '--skip-test-check') options.skipTestCheck = true;
-		else if (arg === '--base') options.base = argv[++i];
-		else if (arg.startsWith('--base=')) options.base = arg.slice('--base='.length);
-		else throw new Error(`unknown argument: ${arg}`);
+		else if (arg === '--base' || arg.startsWith('--base=')) {
+			options.base = arg === '--base' ? argv[++i] : arg.slice('--base='.length);
+			if (!options.base) throw new Error('--base requires a non-empty ref');
+		} else throw new Error(`unknown argument: ${arg}`);
 	}
 	return options;
 };
@@ -114,7 +115,14 @@ const report = (name, result) => {
 
 const main = (argv) => {
 	const root = process.cwd();
-	const options = parseArgs(argv);
+	let options;
+	try {
+		options = parseArgs(argv);
+	} catch (error) {
+		report('args', { ok: false, errors: [error.message] });
+		process.exitCode = 1;
+		return;
+	}
 
 	const results = [];
 	results.push(report('req-docs', checkReqDocs(root)));

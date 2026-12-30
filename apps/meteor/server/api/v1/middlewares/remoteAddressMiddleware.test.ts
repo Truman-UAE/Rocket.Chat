@@ -62,6 +62,31 @@ describe('remoteAddressMiddleware', () => {
 		expect(next.called).to.be.true;
 	});
 
+	it('should ignore empty x-forwarded-for hops', async () => {
+		process.env.HTTP_FORWARDED_COUNT = '1';
+		const set = sinon.stub();
+		const mockContext = {
+			env: {
+				server: {
+					incoming: {
+						headers: { 'x-forwarded-for': '203.0.113.7, ' },
+						socket: {
+							remoteAddress: '10.0.0.1',
+						},
+					},
+				},
+			},
+			set,
+		} as unknown as Context;
+
+		const next = sinon.stub().resolves();
+
+		await remoteAddressMiddleware(mockContext, next);
+
+		sinon.assert.calledWithExactly(set, 'remoteAddress', '203.0.113.7');
+		expect(next.called).to.be.true;
+	});
+
 	it('should fall back to x-real-ip behind a trusted proxy without x-forwarded-for', async () => {
 		process.env.HTTP_FORWARDED_COUNT = '1';
 		const set = sinon.stub();

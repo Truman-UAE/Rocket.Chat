@@ -8,6 +8,7 @@ import { FileUpload } from '../../lib/media/file-upload';
 import { notifyOnRoomChangedById, notifyOnSubscriptionChangedByRoomId } from '../../lib/notifyListener';
 
 const WIPE_MESSAGE_BATCH_SIZE = 1000;
+const UPLOAD_DELETE_CONCURRENCY = 10;
 
 const collectFileIds = (message: Pick<IMessage, 'file' | 'files'>): string[] => {
 	const fileIds = new Set<string>();
@@ -25,16 +26,32 @@ const collectFileIds = (message: Pick<IMessage, 'file' | 'files'>): string[] => 
 	return [...fileIds];
 };
 
-async function deleteUploadFile(fileId: string): Promise<number> {
-	const derivedFiles = await Uploads.findAllByOriginalFileId(fileId, { projection: { _id: 1 } }).toArray();
-	const idsToDelete = [fileId, ...derivedFiles.map(({ _id }) => _id)];
+async function runBounded<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
+	let nextIndex = 0;
+	const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+		while (nextIndex < items.length) {
+			await task(items[nextIndex++]);
+		}
+	});
+	await Promise.all(workers);
+}
+
+const deleteUploadFiles = async (fileIds: Iterable<string>): Promise<number> => {
+	const uniqueIds = [...new Set(fileIds)];
+	const idsToDelete = new Set(uniqueIds);
+	await runBounded(uniqueIds, UPLOAD_DELETE_CONCURRENCY, async (fileId) => {
+		const derivedFiles = await Uploads.findAllByOriginalFileId(fileId, { projection: { _id: 1 } }).toArray();
+		for (const { _id } of derivedFiles) {
+			idsToDelete.add(_id);
+		}
+	});
+
 	const uploadsStore = FileUpload.getStore('Uploads');
 	let deletedFiles = 0;
-
-	for (const id of idsToDelete) {
+	await runBounded([...idsToDelete], UPLOAD_DELETE_CONCURRENCY, async (id) => {
 		const existing = await Uploads.findOneById(id);
 		if (!existing) {
-			continue;
+			return;
 		}
 
 		try {
@@ -43,15 +60,9 @@ async function deleteUploadFile(fileId: string): Promise<number> {
 		} catch (err) {
 			SystemLogger.error({ msg: 'Failed to delete upload file during emergency wipe', fileId: id, err });
 		}
-	}
+	});
 
 	return deletedFiles;
-}
-
-const deleteUploadFiles = async (fileIds: Iterable<string>): Promise<number> => {
-	const uniqueIds = [...new Set(fileIds)];
-	const deleted = await Promise.all(uniqueIds.map(deleteUploadFile));
-	return deleted.reduce((total, count) => total + count, 0);
 };
 
 export async function wipeWorkspaceMessages({

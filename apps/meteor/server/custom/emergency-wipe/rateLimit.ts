@@ -4,6 +4,8 @@ export const EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS = 5;
 export const EMERGENCY_WIPE_FAILURE_WINDOW_MS = 15 * 60 * 1000;
 export const EMERGENCY_WIPE_BASE_LOCKOUT_MS = 60_000;
 export const EMERGENCY_WIPE_MAX_LOCKOUT_MS = 15 * 60 * 1000;
+export const EMERGENCY_WIPE_VERIFICATION_WINDOW_MS = 60_000;
+export const EMERGENCY_WIPE_MAX_VERIFICATIONS_PER_WINDOW = 20;
 
 export type EmergencyWipeLockout = {
 	locked: boolean;
@@ -66,6 +68,12 @@ export async function getEmergencyWipeLockout(ip: string, now: Date): Promise<Em
 			now,
 		}),
 	);
+}
+
+export async function hasEmergencyWipeVerificationBudget(now: Date): Promise<boolean> {
+	const windowStart = new Date(now.getTime() - EMERGENCY_WIPE_VERIFICATION_WINDOW_MS);
+	const attempts = await ServerEvents.countEventsByTypeSince('emergency-wipe.attempt', windowStart);
+	return attempts <= EMERGENCY_WIPE_MAX_VERIFICATIONS_PER_WINDOW;
 }
 
 export async function recordEmergencyWipeAttempt({ ip, useragent }: { ip: string; useragent: string }): Promise<void> {

@@ -29,7 +29,10 @@ export const getRemoteAddress = (incoming: IncomingMessage): string | undefined 
 	}
 
 	if (forwardedFor) {
-		const forwardedForIPs = forwardedFor.split(',').map((ip) => ip.trim());
+		const forwardedForIPs = forwardedFor
+			.split(',')
+			.map((ip) => ip.trim())
+			.filter(Boolean);
 		if (httpForwardedCount <= forwardedForIPs.length) {
 			return forwardedForIPs[forwardedForIPs.length - httpForwardedCount];
 		}

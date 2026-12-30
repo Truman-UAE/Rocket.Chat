@@ -21,3 +21,9 @@ Per-room timed deletion of messages, distinct from the built-in retention policy
 - Uploaded files and attachments are intentionally kept per the REQ-001 decision.
 - System messages (`MessageService.saveSystemMessage`) and imported messages (`insertMessage`) do not receive `expiresAt` and do not expire.
 - `sendMessage` resolves the room TTL by loading the room only when the passed room object has no document fields; a partial room that includes `msgs` but not `disappearing` is treated as a full room and resolves to Off.
+- The worker timer runs in every server process with only a process-local guard, so concurrent instances can overlap deletes and double-decrement room counters/last message.
+- `expiresAt` appears in message response schemas; only `rooms.saveRoomSettings` has a changelog row (message-returning endpoints' changelogs are pending).
+- The room TTL is typed as `number` in the room schema, model methods and REST props; only the edit form narrows to the allowed TTL union, and the REST enum validates HTTP callers.
+- The worker's `api.broadcast` and `notifyOnRoomChangedById` calls are fire-and-forget (`void`), matching existing cleanup code; their rejections are not awaited.
+- `DISAPPEARING_MESSAGES_INTERVAL_MS` accepts any truthy number, including negative or infinite values.
+- The e2e spec does not delete the channel it creates.

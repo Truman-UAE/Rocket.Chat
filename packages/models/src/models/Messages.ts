@@ -1,7 +1,9 @@
 import type {
 	ILivechatDepartment,
 	IMessage,
+	IOmnichannelSystemMessage,
 	IRoom,
+	ITranslatedMessage,
 	IUser,
 	MessageTypesValues,
 	RocketChatRecordDeleted,
@@ -47,6 +49,7 @@ const messageContentFields = [
 	'content',
 	'e2eMentions',
 	'mentions',
+	'channels',
 	'reactions',
 	'actionLinks',
 	'location',
@@ -58,7 +61,7 @@ const messageContentFields = [
 	'requestData',
 	'comment',
 	'token',
-] as const;
+] as const satisfies readonly (keyof IMessage | keyof IOmnichannelSystemMessage | keyof ITranslatedMessage)[];
 
 const messageContentConditions: Filter<IMessage>[] = [
 	{ msg: { $ne: '' } },

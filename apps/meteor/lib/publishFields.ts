@@ -77,6 +77,7 @@ export const roomFields = {
 	customFields: 1,
 	lastMessage: 1,
 	retention: 1,
+	disappearing: 1,
 	prid: 1,
 	avatarETag: 1,
 	usersCount: 1,

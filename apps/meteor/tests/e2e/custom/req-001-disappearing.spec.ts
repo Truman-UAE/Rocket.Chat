@@ -17,6 +17,7 @@ test.describe.serial('REQ-001 disappearing messages', () => {
 	let connection: MongoClient;
 	let channelId: string;
 	const channelName = faker.string.uuid();
+	const keptText = `kept-${faker.string.uuid()}`;
 
 	const messages = () => connection.db().collection<IMessage>('rocketchat_message');
 	const rooms = () => connection.db().collection<IRoom>('rocketchat_room');
@@ -90,24 +91,24 @@ test.describe.serial('REQ-001 disappearing messages', () => {
 
 		expect(await findMessage(oldText)).not.toBeNull();
 		await expect(poHomeChannel.content.getMessageByText(oldText)).toBeVisible();
+
+		await poHomeChannel.content.sendMessage(keptText);
+		await expect.poll(async () => (await findMessage(keptText)) !== null).toBe(true);
+		expect((await findMessage(keptText))?.expiresAt).toBeInstanceOf(Date);
 	});
 
-	test('stops setting expiresAt on new messages after disabling TTL and keeps existing expiresAt', async () => {
-		const expiringText = `expiring-${faker.string.uuid()}`;
+	test('shows the stored TTL on a fresh load, then stops setting expiresAt after disabling TTL', async () => {
 		await poHomeChannel.navbar.openChat(channelName);
-		await poHomeChannel.content.sendMessage(expiringText);
-		await expect.poll(async () => (await findMessage(expiringText)) !== null).toBe(true);
-		const expiringMessage = await findMessage(expiringText);
-		expect(expiringMessage?.expiresAt).toBeInstanceOf(Date);
-
 		await poHomeChannel.roomToolbar.openRoomInfo();
 		await poHomeChannel.tabs.room.btnEdit.click();
+		await expect(poHomeChannel.tabs.editRoom.selectDisappearingMessages).toContainText('1 day');
+
 		await poHomeChannel.tabs.editRoom.selectDisappearingMessagesTtl('Off');
 		await poHomeChannel.tabs.editRoom.btnSave.click();
 		await poHomeChannel.toastMessage.dismissToast();
 
 		await expect.poll(async () => (await rooms().findOne({ _id: channelId }))?.disappearing?.ttlDays).toBeUndefined();
-		expect((await findMessage(expiringText))?.expiresAt).toBeInstanceOf(Date);
+		expect((await findMessage(keptText))?.expiresAt).toBeInstanceOf(Date);
 
 		const plainText = `plain-${faker.string.uuid()}`;
 		await poHomeChannel.content.sendMessage(plainText);

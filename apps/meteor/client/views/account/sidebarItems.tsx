@@ -50,6 +50,12 @@ export const {
 		permissionGranted: () => Boolean(settings.peek<boolean>('Accounts_AllowFeaturePreview')) && defaultFeaturesPreview?.length > 0,
 	},
 	{
+		href: '/account/app-lock',
+		i18nLabel: 'App_lock',
+		icon: 'lock',
+		permissionGranted: (): boolean => Boolean(settings.peek<boolean>('Custom_AppLock_Enabled')),
+	},
+	{
 		href: '/account/accessibility-and-appearance',
 		i18nLabel: 'Accessibility_and_Appearance',
 		icon: 'person-arms-spread',

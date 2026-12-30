@@ -54,7 +54,7 @@ const removeItem = (key: string): void => {
 	}
 };
 
-const isTimeout = (value: unknown): value is AppLockTimeout => APP_LOCK_TIMEOUTS.includes(value as AppLockTimeout);
+export const isAppLockTimeout = (value: unknown): value is AppLockTimeout => APP_LOCK_TIMEOUTS.includes(value as AppLockTimeout);
 
 export const readAppLockRecord = (userId: string): AppLockRecord | null => {
 	const raw = readItem(appLockRecordKey(userId));
@@ -90,7 +90,7 @@ export const readAppLockRecord = (userId: string): AppLockRecord | null => {
 		iterations: value.iterations,
 		salt: value.salt,
 		hash: value.hash,
-		timeoutMinutes: isTimeout(value.timeoutMinutes) ? value.timeoutMinutes : DEFAULT_APP_LOCK_TIMEOUT_MINUTES,
+		timeoutMinutes: isAppLockTimeout(value.timeoutMinutes) ? value.timeoutMinutes : DEFAULT_APP_LOCK_TIMEOUT_MINUTES,
 		lockOnHidden: typeof value.lockOnHidden === 'boolean' ? value.lockOnHidden : false,
 		resetAt: typeof value.resetAt === 'number' && Number.isFinite(value.resetAt) ? value.resetAt : 0,
 	};

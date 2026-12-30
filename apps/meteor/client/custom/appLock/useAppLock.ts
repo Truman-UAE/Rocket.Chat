@@ -62,18 +62,23 @@ export const useAppLock = (): AppLockContextValue => {
 	const userId = user?._id;
 	const resetAt = toTimestamp(user?.appLockResetAt);
 
-	const [record, setRecord] = useState<AppLockRecord | null>(() => (userId ? readAppLockRecord(userId) : null));
-	const [locked, setLockedState] = useState<boolean>(() => Boolean(userId && readAppLockRecord(userId) && readLocked(userId)));
+	const [record, setRecord] = useState<AppLockRecord | null>(() => (enabled && userId ? readAppLockRecord(userId) : null));
+	const [locked, setLockedState] = useState<boolean>(() => Boolean(enabled && userId && readAppLockRecord(userId) && readLocked(userId)));
 	const trackerRef = useRef<IdleTracker | undefined>(undefined);
 
 	useEffect(() => {
-		const stored = userId ? readAppLockRecord(userId) : null;
+		if (!enabled || !userId) {
+			setRecord(null);
+			setLockedState(false);
+			return;
+		}
+		const stored = readAppLockRecord(userId);
 		setRecord(stored);
-		setLockedState(Boolean(stored) && Boolean(userId && readLocked(userId)));
-	}, [userId]);
+		setLockedState(Boolean(stored) && readLocked(userId));
+	}, [enabled, userId]);
 
 	useEffect(() => {
-		if (!userId || !record) {
+		if (!enabled || !userId || !record) {
 			return;
 		}
 		if (resetAt !== null && resetAt > record.resetAt) {
@@ -81,10 +86,10 @@ export const useAppLock = (): AppLockContextValue => {
 			setRecord(null);
 			setLockedState(false);
 		}
-	}, [record, resetAt, userId]);
+	}, [enabled, record, resetAt, userId]);
 
 	useEffect(() => {
-		if (!userId) {
+		if (!enabled || !userId) {
 			return;
 		}
 
@@ -111,7 +116,7 @@ export const useAppLock = (): AppLockContextValue => {
 
 		window.addEventListener('storage', onStorage);
 		return () => window.removeEventListener('storage', onStorage);
-	}, [userId]);
+	}, [enabled, userId]);
 
 	useEffect(() => {
 		if (!enabled || !userId || !record || locked) {
@@ -185,16 +190,16 @@ export const useAppLock = (): AppLockContextValue => {
 	}, [enabled, locked, record, userId]);
 
 	const lockNow = useCallback(() => {
-		if (!userId) {
+		if (!enabled || !userId) {
 			return;
 		}
 		writeLocked(userId, true);
 		setLockedState(true);
-	}, [userId]);
+	}, [enabled, userId]);
 
 	const unlock = useCallback(
 		async (password: string): Promise<boolean> => {
-			if (!userId || !record) {
+			if (!enabled || !userId || !record) {
 				return false;
 			}
 			const valid = await verifyPassword(password, record);
@@ -207,12 +212,12 @@ export const useAppLock = (): AppLockContextValue => {
 			setLockedState(false);
 			return true;
 		},
-		[record, userId],
+		[enabled, record, userId],
 	);
 
 	const saveConfig = useCallback(
 		async (password: string, config: AppLockConfig): Promise<void> => {
-			if (!userId) {
+			if (!enabled || !userId) {
 				return;
 			}
 			const hashed = await hashPassword(password);
@@ -232,23 +237,23 @@ export const useAppLock = (): AppLockContextValue => {
 			setRecord(nextRecord);
 			setLockedState(false);
 		},
-		[resetAt, userId],
+		[enabled, resetAt, userId],
 	);
 
 	const removeConfig = useCallback(() => {
-		if (!userId) {
+		if (!enabled || !userId) {
 			return;
 		}
 		removeAppLockRecord(userId);
 		setRecord(null);
 		setLockedState(false);
-	}, [userId]);
+	}, [enabled, userId]);
 
 	return {
 		enabled: Boolean(enabled),
-		configured: record !== null,
-		locked,
-		config: record ? { timeoutMinutes: record.timeoutMinutes, lockOnHidden: record.lockOnHidden } : DEFAULT_CONFIG,
+		configured: Boolean(enabled) && record !== null,
+		locked: Boolean(enabled) && locked,
+		config: enabled && record ? { timeoutMinutes: record.timeoutMinutes, lockOnHidden: record.lockOnHidden } : DEFAULT_CONFIG,
 		saveConfig,
 		removeConfig,
 		lockNow,

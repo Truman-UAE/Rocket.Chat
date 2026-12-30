@@ -14,7 +14,7 @@ const AppLockProvider = ({ children }: AppLockProviderProps) => {
 	return (
 		<AppLockContext.Provider value={value}>
 			{children}
-			{value.locked && <AppLockOverlay onUnlock={value.unlock} />}
+			{value.enabled && value.locked && <AppLockOverlay onUnlock={value.unlock} />}
 		</AppLockContext.Provider>
 	);
 };

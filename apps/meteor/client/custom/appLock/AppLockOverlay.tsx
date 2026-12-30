@@ -14,11 +14,16 @@ const AppLockOverlay = ({ onUnlock }: AppLockOverlayProps) => {
 	const [error, setError] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 	const inputId = useId();
 	const errorId = `${inputId}-error`;
 
 	useEffect(() => {
+		previouslyFocusedRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		inputRef.current?.focus();
+		return () => {
+			previouslyFocusedRef.current?.focus();
+		};
 	}, []);
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -28,8 +33,14 @@ const AppLockOverlay = ({ onUnlock }: AppLockOverlayProps) => {
 		}
 
 		setSubmitting(true);
-		const valid = await onUnlock(password);
-		setSubmitting(false);
+		let valid = false;
+		try {
+			valid = await onUnlock(password);
+		} catch {
+			valid = false;
+		} finally {
+			setSubmitting(false);
+		}
 
 		if (!valid) {
 			setError(true);
@@ -49,12 +60,12 @@ const AppLockOverlay = ({ onUnlock }: AppLockOverlayProps) => {
 			display='flex'
 			alignItems='center'
 			justifyContent='center'
-			backgroundColor='surface-overlay'
+			backgroundColor='surface-light'
 			role='dialog'
 			aria-modal='true'
 			aria-label={t('App_lock')}
 		>
-			<Box backgroundColor='surface-light' borderRadius='large' padding='x24' maxWidth='x300' width='full'>
+			<Box backgroundColor='surface-tint' borderRadius='large' padding='x24' maxWidth='x300' width='full'>
 				<form onSubmit={handleSubmit}>
 					<FieldGroup>
 						<Text is='h2' fontScale='h2' color='default'>

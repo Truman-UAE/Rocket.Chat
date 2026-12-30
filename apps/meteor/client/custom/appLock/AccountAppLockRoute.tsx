@@ -19,7 +19,13 @@ import ContentColumn from '../../components/ContentColumn';
 import NotAuthorizedPage from '../../views/notAuthorized/NotAuthorizedPage';
 import { useAppLockContext } from './AppLockContext';
 import { isSubtleCryptoAvailable } from './hash';
-import { APP_LOCK_TIMEOUTS, MAX_APP_LOCK_PASSWORD_LENGTH, MIN_APP_LOCK_PASSWORD_LENGTH, type AppLockTimeout } from './storage';
+import {
+	APP_LOCK_TIMEOUTS,
+	isAppLockTimeout,
+	MAX_APP_LOCK_PASSWORD_LENGTH,
+	MIN_APP_LOCK_PASSWORD_LENGTH,
+	type AppLockTimeout,
+} from './storage';
 
 const AccountAppLockRoute = () => {
 	const { t } = useTranslation();
@@ -138,7 +144,12 @@ const AccountAppLockRoute = () => {
 									id={timeoutId}
 									options={timeoutOptions}
 									value={String(timeoutMinutes)}
-									onChange={(value) => setTimeoutMinutes(Number(value) as AppLockTimeout)}
+									onChange={(value) => {
+										const minutes = Number(value);
+										if (isAppLockTimeout(minutes)) {
+											setTimeoutMinutes(minutes);
+										}
+									}}
 								/>
 							</FieldRow>
 						</Field>
@@ -151,7 +162,7 @@ const AccountAppLockRoute = () => {
 					</FieldGroup>
 				</ContentColumn>
 			</PageScrollableContentWithShadow>
-			<PageFooter isDirty={isDirty}>
+			<PageFooter isDirty={isDirty || configured}>
 				<ButtonGroup>
 					{configured && <Button onClick={handleRemove}>{t('App_lock_remove')}</Button>}
 					<Button variant='primary' loading={saving} onClick={handleSave}>

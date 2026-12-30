@@ -65,6 +65,7 @@ describe('useAppLock', () => {
 
 	it('does not lock when the feature is disabled or no password is configured', () => {
 		writeAppLockRecord(USER_ID, record);
+		writeLocked(USER_ID, true);
 		mockState.enabled = false;
 		const { result: disabled } = renderHook(() => useAppLock());
 
@@ -83,6 +84,19 @@ describe('useAppLock', () => {
 		});
 
 		expect(unconfigured.current.locked).toBe(false);
+	});
+
+	it('releases a persisted lock when the feature is disabled', () => {
+		writeAppLockRecord(USER_ID, record);
+		writeLocked(USER_ID, true);
+		const { result, rerender } = renderHook(() => useAppLock());
+
+		expect(result.current.locked).toBe(true);
+
+		mockState.enabled = false;
+		rerender();
+
+		expect(result.current.locked).toBe(false);
 	});
 
 	it('resets the countdown on user activity', () => {

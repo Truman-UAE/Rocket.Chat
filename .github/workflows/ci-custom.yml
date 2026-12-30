@@ -1,0 +1,29 @@
+name: Custom guardrails
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-custom:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Run custom guardrails
+        run: node scripts/custom/verify-custom.mjs
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+      - name: Test guardrail script
+        run: node --test scripts/custom/verify-custom.test.mjs

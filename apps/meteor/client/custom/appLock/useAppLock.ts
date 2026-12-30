@@ -1,4 +1,4 @@
-import { useUser, useSetting } from '@rocket.chat/ui-contexts';
+import { useUser, useSetting, useUserId } from '@rocket.chat/ui-contexts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { hashPassword, verifyPassword } from './hash';
@@ -19,6 +19,7 @@ import {
 } from './storage';
 
 const ACTIVITY_WRITE_INTERVAL_MS = 5_000;
+const MAX_TIMER_DELAY_MS = 2_147_483_647;
 const ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'touchend', 'keydown'] as const;
 
 export type AppLockConfig = Pick<AppLockRecord, 'timeoutMinutes' | 'lockOnHidden'>;
@@ -58,8 +59,9 @@ const toTimestamp = (value: unknown): number | null => {
 
 export const useAppLock = (): AppLockContextValue => {
 	const user = useUser();
+	const storedUserId = useUserId();
 	const enabled = useSetting('Custom_AppLock_Enabled', false);
-	const userId = user?._id;
+	const userId = user?._id ?? storedUserId;
 	const resetAt = toTimestamp(user?.appLockResetAt);
 
 	const [record, setRecord] = useState<AppLockRecord | null>(() => (enabled && userId ? readAppLockRecord(userId) : null));
@@ -138,16 +140,14 @@ export const useAppLock = (): AppLockContextValue => {
 
 		const schedule = () => {
 			clearTimeout(timer);
-			timer = setTimeout(
-				() => {
-					if (tracker.isLockDue(timeoutMs, Date.now())) {
-						lock();
-						return;
-					}
-					schedule();
-				},
-				tracker.remainingMs(timeoutMs, Date.now()),
-			);
+			const delay = Math.min(tracker.remainingMs(timeoutMs, Date.now()), MAX_TIMER_DELAY_MS);
+			timer = setTimeout(() => {
+				if (tracker.isLockDue(timeoutMs, Date.now())) {
+					lock();
+					return;
+				}
+				schedule();
+			}, delay);
 		};
 
 		const onActivity = () => {

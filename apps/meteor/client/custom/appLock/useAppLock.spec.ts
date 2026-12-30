@@ -11,10 +11,15 @@ if (!globalThis.crypto?.subtle) {
 	Object.defineProperty(globalThis, 'crypto', { value: webcrypto, configurable: true });
 }
 
-const mockState: { user: Partial<IUser> | null; enabled: boolean } = { user: null, enabled: true };
+const mockState: { user: Partial<IUser> | null; userId: string | undefined; enabled: boolean } = {
+	user: null,
+	userId: undefined,
+	enabled: true,
+};
 
 jest.mock('@rocket.chat/ui-contexts', () => ({
 	useUser: () => mockState.user,
+	useUserId: () => mockState.userId,
 	useSetting: () => mockState.enabled,
 }));
 
@@ -43,6 +48,7 @@ describe('useAppLock', () => {
 		jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 		window.localStorage.clear();
 		mockState.user = { _id: USER_ID } as IUser;
+		mockState.userId = USER_ID;
 		mockState.enabled = true;
 	});
 
@@ -60,6 +66,18 @@ describe('useAppLock', () => {
 			jest.advanceTimersByTime(TIMEOUT_MS);
 		});
 
+		expect(result.current.locked).toBe(true);
+	});
+
+	it('resolves a persisted lock from the stored user id before user data arrives', () => {
+		writeAppLockRecord(USER_ID, record);
+		writeLocked(USER_ID, true);
+		mockState.user = null;
+		mockState.userId = USER_ID;
+
+		const { result } = renderHook(() => useAppLock());
+
+		expect(result.current.configured).toBe(true);
 		expect(result.current.locked).toBe(true);
 	});
 

@@ -108,3 +108,10 @@ yarn ci:local --base <ref>     # đổi base cho changed-files (default origin/m
 
 - Không commit `apps/meteor/.meteor/local`.
 - Port 3000/3100/3101 phải trống trước khi start dev.
+
+
+## GitLab CI (repo đã chuyển sang GitLab: uae-group4810253/Rocket-Chat)
+
+- `.gitlab-ci.yml` ở root chạy job `guardrails` (image `node:26`) trên merge request và push `main`: `verify-custom.mjs --base origin/main`, node tests (`verify-custom.test.mjs`, `ci-local.test.mjs`), docs link check.
+- Local gate tương đương: `yarn ci:local` (xem mục "Deterministic guardrails" ở trên); `glab mr create` / `glab ci status` để làm việc với MR/pipeline GitLab.
+- GitHub (`Truman-UAE/Rocket.Chat`) vẫn là remote `origin`; GitLab là remote `gitlab`. Nếu xung đột, ưu tiên trạng thái mới nhất; merge qua GitLab MR rồi đồng bộ `main` sang GitHub khi cần.

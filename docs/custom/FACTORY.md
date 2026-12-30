@@ -5,7 +5,7 @@ This fork builds a custom product on top of Rocket.Chat. Upstream conventions st
 
 ## Repo & branches
 
-- `origin` = `Truman-UAE/Rocket.Chat` (our product); `upstream` = `RocketChat/Rocket.Chat`.
+- `origin` = `Truman-UAE/Rocket.Chat` (GitHub fork); `gitlab` = `uae-group4810253/Rocket-Chat` (GitLab chính sau khi chuyển dự án); `upstream` = `RocketChat/Rocket.Chat`.
 - `main` = product branch. `develop` mirrors `upstream/develop`. Sync per `docs/custom/UPSTREAM.md`.
 - Fork baseline is recorded in `docs/custom/UPSTREAM.md`.
 

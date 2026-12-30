@@ -1,0 +1,20 @@
+stages:
+  - guardrails
+
+default:
+  image: node:26
+  interruptible: true
+
+variables:
+  GIT_DEPTH: "100"
+
+guardrails:
+  stage: guardrails
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - git fetch origin main --depth=100 || true
+    - node scripts/custom/verify-custom.mjs --base origin/main
+    - node --test scripts/custom/verify-custom.test.mjs scripts/custom/ci-local.test.mjs
+    - node scripts/check-docs-links.mjs docs

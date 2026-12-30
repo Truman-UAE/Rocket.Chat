@@ -275,6 +275,7 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 		now: Date,
 		options?: O,
 	): FindCursor<DocumentWithProjection<T, O>>;
+	removeByIds(ids: IMessage['_id'][], onTrash?: (message: IMessage) => void): Promise<DeleteResult>;
 
 	findOneBySlackTs(slackTs: Date): Promise<IMessage | null>;
 

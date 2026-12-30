@@ -15,8 +15,8 @@ describe('emergency wipe lockout', () => {
 	it('does not lock below the attempt threshold', () => {
 		expect(
 			computeEmergencyWipeLockout({
-				failedAttempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS - 1,
-				lastFailedAt: now,
+				attempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS - 1,
+				lastAttemptAt: now,
 				now,
 			}),
 		).to.deep.equal({ locked: false, retryAfterSeconds: 0 });
@@ -27,8 +27,8 @@ describe('emergency wipe lockout', () => {
 
 		expect(
 			computeEmergencyWipeLockout({
-				failedAttempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS,
-				lastFailedAt,
+				attempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS,
+				lastAttemptAt: lastFailedAt,
 				now,
 			}),
 		).to.deep.equal({ locked: true, retryAfterSeconds: Math.ceil((EMERGENCY_WIPE_BASE_LOCKOUT_MS - 10_000) / 1000) });
@@ -39,16 +39,16 @@ describe('emergency wipe lockout', () => {
 
 		expect(
 			computeEmergencyWipeLockout({
-				failedAttempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS + 1,
-				lastFailedAt,
+				attempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS + 1,
+				lastAttemptAt: lastFailedAt,
 				now,
 			}),
 		).to.deep.equal({ locked: true, retryAfterSeconds: Math.ceil((EMERGENCY_WIPE_BASE_LOCKOUT_MS * 2 - 10_000) / 1000) });
 
 		expect(
 			computeEmergencyWipeLockout({
-				failedAttempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS,
-				lastFailedAt: new Date(now.getTime() - EMERGENCY_WIPE_BASE_LOCKOUT_MS),
+				attempts: EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS,
+				lastAttemptAt: new Date(now.getTime() - EMERGENCY_WIPE_BASE_LOCKOUT_MS),
 				now,
 			}),
 		).to.deep.equal({ locked: false, retryAfterSeconds: 0 });

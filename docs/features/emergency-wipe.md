@@ -9,19 +9,25 @@ derived thumbnails) are deleted from storage. Room and subscription counters are
 The password is stored as a bcrypt hash+salt in the hidden setting `Custom_EmergencyWipe_PasswordHash`;
 `Custom_EmergencyWipe_Enabled` gates both the screen and the endpoint. Admin setup lives in
 `/admin/settings/EmergencyWipe`. The trigger endpoint is unauthenticated (the password is the auth) and
-records `emergency-wipe.performed` in `ServerEvents` with actor, ip, user-agent and counts; wrong
-passwords are rate limited per IP and workspace-wide with exponential backoff. Wipe is batched, idempotent
-and safe to retry. Requirement and decisions: [`REQ-003.md`](../custom/requirements/REQ-003.md).
+records `emergency-wipe.performed` in `ServerEvents` with actor, ip, user-agent and counts. Every attempt
+is recorded before verification, a global budget caps bcrypt verifications at 20 per rolling minute, and
+wrong passwords are rate limited per IP and workspace-wide with exponential backoff; a locked-out caller
+with the correct password can still wipe while the budget allows. Wipe is batched, idempotent and safe to
+retry. Requirement and decisions: [`REQ-003.md`](../custom/requirements/REQ-003.md).
 
 ## Gaps
 
-- Lockout check and failure recording are not atomic: a concurrent burst of wrong passwords (especially
-  across rotated `X-Real-IP` values) can pass the threshold in one window (mitigated by the 10/min route
-  limiter, bcrypt cost, and the workspace-wide cap once failures are recorded).
-- The per-IP key comes from `requestIp`, which trusts `X-Real-IP`/`X-Forwarded-For` per
-  `HTTP_FORWARDED_COUNT` (default 1); a direct deployment without a trusted proxy can rotate the header.
-  The workspace-wide failure cap bounds guessing but lets an attacker temporarily lock the screen (DoS),
-  including callers with the correct password.
+- Every attempt is recorded in `ServerEvents` before verification and a global budget rejects requests
+  with 429 before bcrypt once more than 20 `emergency-wipe.attempt` events fall in the last minute; a
+  rejected attempt is removed again so it does not extend the window, and `Retry-After` comes from the
+  oldest counted attempt. This bounds guessing regardless of IP or header spoofing. A sustained stream
+  of admitted attempts can keep the budget full and deny a correct caller until a slot frees (up to a
+  60-second wait per window, repeatable). A correct password still bypasses the exponential lockout
+  while the budget allows.
+- The per-IP key comes from `requestIp`: with `HTTP_FORWARDED_COUNT=0` it uses the socket address, and
+  with proxies configured it uses the trusted `X-Forwarded-For` hop (empty hops ignored) before falling
+  back to `X-Real-IP`. A direct deployment that leaves `HTTP_FORWARDED_COUNT` at its default (1) still
+  accepts client headers; the global verification budget caps guesses in that case.
 - The message cursor walks `_id` (a random id, not insertion order), so a message inserted during a wipe
   can be missed and remain visible after room counters were reset.
 - Wipe is synchronous inside the HTTP request; very large workspaces can exceed client/HTTP timeouts.
@@ -39,7 +45,5 @@ and safe to retry. Requirement and decisions: [`REQ-003.md`](../custom/requireme
   `channels` and omnichannel fields `navigation`, `transferData`, `requestData`, `comment`, `token`,
   constrained at compile time to known message keys), but there is no direct model test asserting the
   Mongo filter/`$unset`; service tests mock the model.
-- Attachment deletion within a batch runs serially one file at a time, which can be slow for
-  workspaces with many uploads; kept serial to avoid races on the shared dedupe set in the MVP.
 - API coverage lives in the Playwright e2e and service unit tests; there is no dedicated
   `tests/end-to-end/api/emergency-wipe.ts` file yet.

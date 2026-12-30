@@ -1,4 +1,5 @@
 import type { ExtractDataToParams, IAuditServerActor, IServerEvent, IServerEvents } from '@rocket.chat/core-typings';
+import type { InsertOneResult } from 'mongodb';
 
 import type { IBaseModel } from './IBaseModel';
 
@@ -13,11 +14,12 @@ export interface IServerEventsModel extends IBaseModel<IServerEvent> {
 	countEventsByTypeAndIpSince(type: IServerEvent['t'], ip: string, since: Date): Promise<number>;
 	countEventsByTypeSince(type: IServerEvent['t'], since: Date): Promise<number>;
 	findLastEventByType(type: IServerEvent['t']): Promise<IServerEvent | null>;
+	findOldestEventByTypeSince(type: IServerEvent['t'], since: Date): Promise<IServerEvent | null>;
 	createAuditServerEvent<K extends keyof IServerEvents, E extends IServerEvents[K]>(
 		key: K,
 		data: ExtractDataToParams<E>,
 		actor: IAuditServerActor,
-	): Promise<void>;
+	): Promise<InsertOneResult<IServerEvent>>;
 	createAuditServerEvents<K extends keyof IServerEvents>(
 		events: Array<{ key: K; data: ExtractDataToParams<IServerEvents[K]>; actor: IAuditServerActor }>,
 	): Promise<void>;

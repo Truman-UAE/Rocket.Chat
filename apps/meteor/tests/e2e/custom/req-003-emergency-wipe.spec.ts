@@ -172,6 +172,6 @@ test.describe.serial('REQ-003 emergency wipe', () => {
 		await page.goto('/emergency-wipe');
 		await page.locator('[data-qa="emergency-wipe-password"]').fill(EMERGENCY_WIPE_PASSWORD);
 		await page.locator('[data-qa="emergency-wipe-submit"]').click();
-		await expect(page.locator('[data-qa="emergency-wipe-error"]')).toContainText('Too many attempts. Please try again later.');
+		await expect(page.locator('[data-qa="emergency-wipe-success"]')).toBeVisible();
 	});
 });

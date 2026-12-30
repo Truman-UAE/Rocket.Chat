@@ -176,6 +176,25 @@ describe('wipeWorkspaceMessages', () => {
 		expect(uploadsStore.deleteById.calledWithExactly('file1')).to.be.false;
 	});
 
+	it('deletes an original upload and its sibling thumbnail once', async () => {
+		messagesModel.findIdsAndRidsBatchAfterId
+			.onFirstCall()
+			.resolves([{ _id: 'm1', rid: 'r1', files: [{ _id: 'file1' }, { _id: 'thumb1' }] }]);
+		messagesModel.findIdsAndRidsBatchAfterId.onSecondCall().resolves([]);
+		messagesModel.clearContentByIds.resolves({ modifiedCount: 1 });
+		uploadsModel.findAllByOriginalFileId.withArgs('file1').returns({ toArray: async () => [{ _id: 'thumb1' }] });
+		uploadsModel.findOneById.callsFake(async (id: string) => (id === 'file1' || id === 'thumb1' ? { _id: id } : null));
+
+		const result = await wipeWorkspaceMessages();
+
+		expect(result.deletedFiles).to.equal(2);
+		expect(uploadsStore.deleteById.calledWithExactly('file1')).to.be.true;
+		expect(uploadsStore.deleteById.calledWithExactly('thumb1')).to.be.true;
+		sinon.assert.calledWithExactly(uploadsStore.deleteById, 'file1');
+		sinon.assert.calledWithExactly(uploadsStore.deleteById, 'thumb1');
+		sinon.assert.calledTwice(uploadsStore.deleteById);
+	});
+
 	it('continues clearing and hiding when an upload deletion fails', async () => {
 		messagesModel.findIdsAndRidsBatchAfterId
 			.onFirstCall()

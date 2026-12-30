@@ -25,18 +25,20 @@ export const getRemoteAddress = (incoming: IncomingMessage): string | undefined 
 
 	const httpForwardedCount = parseInt(String(process.env.HTTP_FORWARDED_COUNT)) || 0;
 	if (httpForwardedCount <= 0) {
-		return remoteAddress;
+		return socket;
 	}
 
-	if (!forwardedFor || typeof forwardedFor.valueOf() !== 'string') {
-		return remoteAddress;
+	if (forwardedFor) {
+		const forwardedForIPs = forwardedFor
+			.split(',')
+			.map((ip) => ip.trim())
+			.filter(Boolean);
+		if (httpForwardedCount <= forwardedForIPs.length) {
+			return forwardedForIPs[forwardedForIPs.length - httpForwardedCount];
+		}
 	}
 
-	const forwardedForIPs = forwardedFor.split(',').map((ip) => ip.trim());
-	if (httpForwardedCount > forwardedForIPs.length) {
-		return remoteAddress;
-	}
-	return forwardedForIPs[forwardedForIPs.length - httpForwardedCount];
+	return remoteAddress;
 };
 
 export const remoteAddressMiddleware: MiddlewareHandler = async function (c, next) {

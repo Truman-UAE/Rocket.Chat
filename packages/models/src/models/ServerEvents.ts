@@ -7,7 +7,7 @@ import type {
 } from '@rocket.chat/core-typings';
 import { ServerEventType } from '@rocket.chat/core-typings';
 import type { InsertionModel, IServerEventsModel } from '@rocket.chat/model-typings';
-import type { Collection, Db, IndexDescription } from 'mongodb';
+import type { Collection, Db, IndexDescription, InsertOneResult } from 'mongodb';
 
 import { BaseRaw } from './BaseRaw';
 
@@ -96,12 +96,16 @@ export class ServerEventsRaw extends BaseRaw<IServerEvent> implements IServerEve
 		return this.findOne<IServerEvent>({ t: type }, { sort: { ts: -1 } });
 	}
 
-	async createAuditServerEvent<K extends keyof IServerEvents, E extends IServerEvents[K]>(
+	findOldestEventByTypeSince(type: IServerEvent['t'], since: Date): Promise<IServerEvent | null> {
+		return this.findOne<IServerEvent>({ t: type, ts: { $gte: since } }, { sort: { ts: 1 } });
+	}
+
+	createAuditServerEvent<K extends keyof IServerEvents, E extends IServerEvents[K]>(
 		key: K,
 		data: ExtractDataToParams<E>,
 		actor: IAuditServerActor,
-	): Promise<void> {
-		await this.insertOne(toAuditServerEvent(key, data, actor));
+	): Promise<InsertOneResult<IServerEvent>> {
+		return this.insertOne(toAuditServerEvent(key, data, actor));
 	}
 
 	async createAuditServerEvents<K extends keyof IServerEvents>(

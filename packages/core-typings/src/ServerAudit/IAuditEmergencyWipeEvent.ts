@@ -17,3 +17,9 @@ export interface IServerEventEmergencyWipeFailed extends IAuditServerEventType<
 > {
 	t: 'emergency-wipe.failed';
 }
+
+export interface IServerEventEmergencyWipeAttempt extends IAuditServerEventType<
+	{ key: 'ip'; value: string } | { key: 'useragent'; value: string }
+> {
+	t: 'emergency-wipe.attempt';
+}

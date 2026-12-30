@@ -1,3 +1,4 @@
+import { DISAPPEARING_MESSAGE_TTL_DAYS } from '@rocket.chat/core-typings';
 import type {
 	ClassificationBannerPayload,
 	IMessage,
@@ -395,6 +396,7 @@ type RoomsSaveRoomSettingsProps = {
 	retentionFilesOnly?: boolean;
 	retentionIgnoreThreads?: boolean;
 	retentionOverrideGlobal?: boolean;
+	disappearingTtlDays?: number | null;
 };
 
 const RoomsSaveRoomSettingsSchema = {
@@ -479,6 +481,13 @@ const RoomsSaveRoomSettingsSchema = {
 		retentionFilesOnly: { type: 'boolean', nullable: true },
 		retentionIgnoreThreads: { type: 'boolean', nullable: true },
 		retentionOverrideGlobal: { type: 'boolean', nullable: true },
+		disappearingTtlDays: {
+			type: 'number',
+			nullable: true,
+			enum: [null, ...DISAPPEARING_MESSAGE_TTL_DAYS],
+			description:
+				'Number of days after which messages sent in the room are deleted. Set to null to disable. Allowed values: 1, 3, 7, 14, 30, 180, 365.',
+		},
 	},
 	required: ['rid'],
 	additionalProperties: false,

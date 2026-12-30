@@ -48,6 +48,7 @@ test.describe.serial('REQ-001 disappearing messages', () => {
 	test.beforeAll(async ({ api }) => {
 		connection = await MongoClient.connect(URL_MONGODB);
 		await setSettingValueById(api, 'Custom_DisappearingMessages_Enabled', true);
+		await setSettingValueById(api, 'Deployment_FingerPrint_Verified', true);
 
 		const response = await api.post('/channels.create', { name: channelName });
 		const { channel } = await response.json();

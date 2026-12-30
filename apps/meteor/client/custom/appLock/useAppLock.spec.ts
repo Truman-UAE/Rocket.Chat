@@ -47,7 +47,7 @@ describe('useAppLock', () => {
 		jest.useFakeTimers();
 		jest.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
 		window.localStorage.clear();
-		mockState.user = { _id: USER_ID } as IUser;
+		mockState.user = { _id: USER_ID };
 		mockState.userId = USER_ID;
 		mockState.enabled = true;
 	});
@@ -176,7 +176,7 @@ describe('useAppLock', () => {
 
 	it('clears the local record when the admin reset marker is newer', () => {
 		writeAppLockRecord(USER_ID, { ...record, resetAt: 1000 });
-		mockState.user = { _id: USER_ID, appLockResetAt: new Date(2000) } as IUser;
+		mockState.user = { _id: USER_ID, appLockResetAt: new Date(2000) };
 
 		const { result } = renderHook(() => useAppLock());
 
@@ -187,7 +187,7 @@ describe('useAppLock', () => {
 
 	it('keeps the local record when the reset marker is not newer', () => {
 		writeAppLockRecord(USER_ID, { ...record, resetAt: 2000 });
-		mockState.user = { _id: USER_ID, appLockResetAt: new Date(2000) } as IUser;
+		mockState.user = { _id: USER_ID, appLockResetAt: new Date(2000) };
 
 		const { result } = renderHook(() => useAppLock());
 

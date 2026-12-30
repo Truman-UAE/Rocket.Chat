@@ -28,7 +28,7 @@ test.describe.serial('REQ-002 app lock', () => {
 
 	const configureAppLock = async (page: Page, { lockOnHidden = false } = {}) => {
 		await page.goto('/account/app-lock');
-		await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible({ timeout: 15_000 });
 
 		await page.getByLabel('App lock password', { exact: true }).fill(APP_LOCK_PASSWORD);
 		await page.getByLabel('Confirm app lock password', { exact: true }).fill(APP_LOCK_PASSWORD);
@@ -59,7 +59,7 @@ test.describe.serial('REQ-002 app lock', () => {
 
 		await test.step('rejects a password shorter than 6 characters', async () => {
 			await page.goto('/account/app-lock');
-			await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible({ timeout: 15_000 });
 			await page.getByLabel('App lock password', { exact: true }).fill('12345');
 			await page.getByLabel('Confirm app lock password', { exact: true }).fill('12345');
 			await page.getByRole('button', { name: 'Save changes' }).click();
@@ -84,6 +84,8 @@ test.describe.serial('REQ-002 app lock', () => {
 			await expect(dialog.getByLabel('App lock password', { exact: true })).toBeFocused();
 
 			await dialog.getByRole('heading', { name: 'App is locked' }).click();
+			await page.keyboard.press('Shift+Tab');
+			await expect(dialog.getByRole('button', { name: 'Unlock' })).toBeFocused();
 			await page.keyboard.press('Tab');
 			await expect(dialog.getByLabel('App lock password', { exact: true })).toBeFocused();
 

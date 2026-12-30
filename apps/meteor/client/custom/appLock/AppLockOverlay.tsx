@@ -65,7 +65,7 @@ const AppLockOverlay = ({ onUnlock }: AppLockOverlayProps) => {
 			const first = focusable[0];
 			const last = focusable[focusable.length - 1];
 			const active = document.activeElement;
-			if (!dialogRef.current.contains(active)) {
+			if (!dialogRef.current.contains(active) || active === dialogRef.current) {
 				event.preventDefault();
 				(event.shiftKey ? last : first).focus();
 				return;

@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 
 import { ADMIN_CREDENTIALS } from '../config/constants';
+import { createAuxContext } from '../fixtures/createAuxContext';
 import { Users } from '../fixtures/userStates';
-import { Login } from '../page-objects';
+import { AdminUsers } from '../page-objects';
 import { ToastMessages } from '../page-objects/fragments';
 import { setSettingValueById } from '../utils';
 import { test, expect } from '../utils/test';
@@ -27,12 +28,12 @@ test.describe.serial('REQ-002 app lock', () => {
 		await page.goto('/account/app-lock');
 		await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
 
-		await page.getByLabel('App lock password').fill(APP_LOCK_PASSWORD);
-		await page.getByLabel('Confirm app lock password').fill(APP_LOCK_PASSWORD);
+		await page.getByLabel('App lock password', { exact: true }).fill(APP_LOCK_PASSWORD);
+		await page.getByLabel('Confirm app lock password', { exact: true }).fill(APP_LOCK_PASSWORD);
 		await page.getByLabel('Lock after inactivity').click();
 		await page.getByRole('option', { name: '1 minute', exact: true }).click();
 		if (lockOnHidden) {
-			await page.getByLabel('Lock when the tab or app is hidden').check();
+			await page.locator('label', { has: page.getByRole('checkbox', { name: 'Lock when the tab or app is hidden' }) }).click();
 		}
 
 		await page.getByRole('button', { name: 'Save changes' }).click();
@@ -44,14 +45,25 @@ test.describe.serial('REQ-002 app lock', () => {
 
 	const unlock = async (page: Page, password: string) => {
 		const dialog = lockDialog(page);
-		await dialog.getByLabel('App lock password').fill(password);
+		await dialog.getByLabel('App lock password', { exact: true }).fill(password);
 		await dialog.getByRole('button', { name: 'Unlock' }).click();
 	};
 
-	test('locks after the idle timeout, rejects a wrong password, unlocks, survives a reload while locked and resets on logout', async ({
+	test('locks after the idle timeout, rejects a wrong password, unlocks, survives a reload while locked and can be reset by an admin', async ({
 		page,
+		browser,
 	}) => {
 		await page.clock.install();
+
+		await test.step('rejects a password shorter than 6 characters', async () => {
+			await page.goto('/account/app-lock');
+			await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+			await page.getByLabel('App lock password', { exact: true }).fill('12345');
+			await page.getByLabel('Confirm app lock password', { exact: true }).fill('12345');
+			await page.getByRole('button', { name: 'Save changes' }).click();
+			await expect(page.getByText('Password must be at least 6 characters')).toBeVisible();
+		});
+
 		await configureAppLock(page);
 
 		await test.step('locks after the idle timeout and covers the viewport', async () => {
@@ -59,6 +71,7 @@ test.describe.serial('REQ-002 app lock', () => {
 
 			const dialog = lockDialog(page);
 			await expect(dialog).toBeVisible();
+			await page.screenshot({ path: 'tests/e2e/.playwright/req-002-app-lock-locked.png' });
 
 			const viewport = page.viewportSize();
 			const box = await dialog.boundingBox();
@@ -80,6 +93,7 @@ test.describe.serial('REQ-002 app lock', () => {
 		await test.step('the correct password unlocks the app', async () => {
 			await unlock(page, APP_LOCK_PASSWORD);
 			await expect(lockDialog(page)).not.toBeVisible();
+			await page.screenshot({ path: 'tests/e2e/.playwright/req-002-app-lock-unlocked.png' });
 		});
 
 		await test.step('reloading while locked keeps the app locked', async () => {
@@ -93,17 +107,20 @@ test.describe.serial('REQ-002 app lock', () => {
 			await expect(lockDialog(page)).not.toBeVisible();
 		});
 
-		await test.step('forgot password logs out and clears the app lock', async () => {
+		await test.step('an admin reset unlocks the locked app and clears the app lock', async () => {
 			await page.clock.fastForward(ONE_MINUTE_MS + 1000);
-			await lockDialog(page).getByRole('button', { name: 'Forgot password? Log out to reset' }).click();
+			await expect(lockDialog(page)).toBeVisible();
 
-			const poLogin = new Login(page);
-			await poLogin.waitForDisplay();
-			await poLogin.login(ADMIN_CREDENTIALS.username, ADMIN_CREDENTIALS.password);
-			await expect(page.getByRole('main', { name: 'Login', exact: true })).not.toBeVisible();
+			const { page: adminPage } = await createAuxContext(browser, Users.admin);
+			const poAdminUsers = new AdminUsers(adminPage);
+			await poAdminUsers.goto();
+			await poAdminUsers.searchUser(ADMIN_CREDENTIALS.username);
+			await poAdminUsers.dispatchUserAction(ADMIN_CREDENTIALS.username, 'Reset app lock');
+			await adminPage.getByRole('dialog', { name: 'Reset app lock' }).getByRole('button', { name: 'Reset', exact: true }).click();
+			await adminPage.close();
 
-			await page.goto('/account/app-lock');
-			await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+			await expect(lockDialog(page)).not.toBeVisible();
+
 			await page.clock.fastForward(ONE_MINUTE_MS + 1000);
 			await expect(lockDialog(page)).not.toBeVisible();
 		});

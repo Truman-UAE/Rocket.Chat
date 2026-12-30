@@ -4,7 +4,7 @@ import { expect } from '../utils/test';
 import { Admin, AdminSectionsHref } from './admin';
 import { MenuMoreActions, UserInfoFlexTab, EditUserFlexTab } from './fragments';
 
-type UserActions = 'Make admin' | 'Remove admin' | 'Activate' | 'Deactivate' | 'Manage user status';
+type UserActions = 'Make admin' | 'Remove admin' | 'Activate' | 'Deactivate' | 'Manage user status' | 'Reset app lock';
 
 export class AdminUsers extends Admin {
 	readonly editUser: EditUserFlexTab;

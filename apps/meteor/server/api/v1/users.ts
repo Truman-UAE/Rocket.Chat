@@ -3878,6 +3878,44 @@ API.v1
 			await resetTOTP(this.userId, false);
 			return API.v1.success();
 		},
+	)
+	.post(
+		'users.resetAppLock',
+		{
+			summary: 'Reset User App Lock',
+			tags: ['Users'],
+			description: `Reset the app lock password for a user. The user's devices clear their local app lock the next time they receive the change.
+* Permission required: \`edit-other-user-info\`.
+
+### Changelog
+| Version | Description |
+| ------- | ----------- |
+| 9.3.0   | Added       |`,
+			authRequired: true,
+			permissionsRequired: ['edit-other-user-info'],
+			body: ajv.compile<{ userId?: string; username?: string; user?: string }>({
+				type: 'object',
+				properties: {
+					userId: { type: 'string' },
+					username: { type: 'string' },
+					user: { type: 'string' },
+				},
+				additionalProperties: false,
+			}),
+			response: {
+				200: voidSuccessResponse,
+				400: validateBadRequestErrorResponse,
+				401: validateUnauthorizedErrorResponse,
+				403: validateForbiddenErrorResponse,
+			},
+		},
+		async function action() {
+			const user = await getUserFromParams(this.bodyParams);
+			const resetAt = new Date();
+			await Users.setAppLockResetAt(user._id, resetAt);
+			void notifyOnUserChange({ clientAction: 'updated', id: user._id, diff: { appLockResetAt: resetAt } });
+			return API.v1.success();
+		},
 	);
 
 API.v1

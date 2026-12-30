@@ -42,6 +42,7 @@ const MeProjectedUserFieldsSchema = IUserSchema.pick({
 	statusSource: true,
 	presenceDisabledByAdmin: true,
 	statusExpiresAt: true,
+	appLockResetAt: true,
 	statusConnection: true,
 	bio: true,
 	avatarOrigin: true,

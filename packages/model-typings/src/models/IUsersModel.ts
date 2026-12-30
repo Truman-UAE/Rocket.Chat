@@ -351,6 +351,8 @@ export interface IUsersModel extends IBaseModel<IUser> {
 
 	resetTOTPById(userId: any): any;
 
+	setAppLockResetAt(userId: IUser['_id'], resetAt: Date): Promise<UpdateResult>;
+
 	findOneByHashedResumeToken(hashedToken: string): Promise<Pick<IUser, '_id' | 'services'> | null>;
 
 	findOneByHashedOrPlainResumeToken(hashedToken: string, token: string): Promise<Pick<IUser, '_id' | 'services'> | null>;

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import LazyImageGallery from '../components/LazyImageGallery';
 import MarkdownText from '../components/MarkdownText';
 import { OmnichannelRoomIconProvider } from '../components/RoomIcon/OmnichannelRoomIcon/provider/OmnichannelRoomIconProvider';
+import { AppLockProvider } from '../custom/appLock';
 import ActionManagerProvider from './ActionManagerProvider';
 import AuthenticationProvider from './AuthenticationProvider/AuthenticationProvider';
 import AuthorizationProvider from './AuthorizationProvider';
@@ -60,7 +61,9 @@ const MeteorProvider = ({ children }: MeteorProviderProps) => (
 																									<ActionManagerProvider>
 																										<VideoConfProvider>
 																											<MediaCallProvider>
-																												<OmnichannelProvider>{children}</OmnichannelProvider>
+																												<OmnichannelProvider>
+																													<AppLockProvider>{children}</AppLockProvider>
+																												</OmnichannelProvider>
 																											</MediaCallProvider>
 																										</VideoConfProvider>
 																									</ActionManagerProvider>

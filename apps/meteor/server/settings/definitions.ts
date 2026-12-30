@@ -1,6 +1,7 @@
 import { createAccountSettings } from './accounts';
 import { createAISettings } from './ai';
 import { createAnalyticsSettings } from './analytics';
+import { createAppLockSettings } from './app-lock';
 import { createAssetsSettings } from './assets';
 import { createBotsSettings } from './bots';
 import { createCasSettings } from './cas';
@@ -37,6 +38,7 @@ await Promise.all([
 	createAccountSettings(),
 	createAISettings(),
 	createAnalyticsSettings(),
+	createAppLockSettings(),
 	createAssetsSettings(),
 	createBotsSettings(),
 	createCasSettings(),

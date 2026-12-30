@@ -16,6 +16,7 @@ import { useChangeAdminStatusAction } from '../hooks/useChangeAdminStatusAction'
 import { useChangeUserStatusAction } from '../hooks/useChangeUserStatusAction';
 import { useDeleteUserAction } from '../hooks/useDeleteUserAction';
 import { useManageUserStatusAction } from '../hooks/useManageUserStatusAction';
+import { useResetAppLockAction } from '../hooks/useResetAppLockAction';
 import { useResetE2EEKeyAction } from '../hooks/useResetE2EEKeyAction';
 import { useResetTOTPAction } from '../hooks/useResetTOTPAction';
 import { useSendWelcomeEmailMutation } from '../hooks/useSendWelcomeEmailMutation';
@@ -74,6 +75,7 @@ const UsersTableRow = ({ user, tab, isMobile, isLaptop, isSeatsCapExceeded, show
 	const deleteUserAction = useDeleteUserAction(userId, onReload, onReload);
 	const resetTOTPAction = useResetTOTPAction(userId);
 	const resetE2EKeyAction = useResetE2EEKeyAction(userId);
+	const resetAppLockAction = useResetAppLockAction(userId);
 	const resendWelcomeEmail = useSendWelcomeEmailMutation();
 
 	const isNotPendingDeactivatedNorFederated = tab !== 'pending' && tab !== 'deactivated' && !isFederatedUser;
@@ -88,6 +90,7 @@ const UsersTableRow = ({ user, tab, isMobile, isLaptop, isSeatsCapExceeded, show
 					resetE2EKeyAction,
 				}),
 			...(isNotPendingDeactivatedNorFederated && resetTOTPAction && { resetTOTPAction }),
+			...(isNotPendingDeactivatedNorFederated && resetAppLockAction && { resetAppLockAction }),
 			...(changeUserStatusAction &&
 				!isFederatedUser && {
 					changeUserStatusAction,
@@ -109,6 +112,7 @@ const UsersTableRow = ({ user, tab, isMobile, isLaptop, isSeatsCapExceeded, show
 			isNotPendingDeactivatedNorFederated,
 			resetE2EKeyAction,
 			resetTOTPAction,
+			resetAppLockAction,
 		],
 	);
 

@@ -973,6 +973,7 @@ export class APIClass<TBasePath extends string = '', TOperations extends Record<
 | Version      | Description | 
  | ---------------- | ------------|
  |9.3.0            | Rate limited like the \`login\` method: 5 calls per 10 seconds per client address, instead of the REST default |
+ |9.3.0            | Added \`appLockResetAt\` property to the \`me\` response. |
  |1.0.0            | Added \`avatarUrl\` property to response       |
  |0.64.0            | Added \`me\` property.      |
  |0.60.0            | Added      |`,

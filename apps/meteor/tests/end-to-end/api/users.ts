@@ -7428,6 +7428,37 @@ describe('[Users]', () => {
 			});
 		});
 
+		describe('[/users.resetAppLock]', () => {
+			it('should return 401 when not authenticated', async () => {
+				await request.post(api('users.resetAppLock')).send({ userId: caller._id }).expect(401);
+			});
+
+			it('should refuse a user without the permission to reset another user', async () => {
+				const { user, userCredentials } = await createLoggedInUser();
+
+				await request.post(api('users.resetAppLock')).set(callerCredentials).send({ userId: user._id }).expect(403);
+
+				const { body } = await request.get(api('me')).set(userCredentials).expect(200);
+				expect(body).not.to.have.property('appLockResetAt');
+			});
+
+			it('should mark the user app lock for reset', async () => {
+				const { user, userCredentials } = await createLoggedInUser();
+
+				await request.post(api('users.resetAppLock')).set(credentials).send({ userId: user._id }).expect(200);
+
+				const { body } = await request.get(api('me')).set(userCredentials).expect(200);
+				expect(body).to.have.property('appLockResetAt');
+				expect(new Date(body.appLockResetAt).getTime()).to.be.closeTo(Date.now(), 5000);
+			});
+
+			it('should refuse an unknown user', async () => {
+				const { body } = await request.post(api('users.resetAppLock')).set(credentials).send({ userId: 'unknown-user' }).expect(400);
+
+				expect(body).to.have.property('errorType', 'error-invalid-user');
+			});
+		});
+
 		describe('[/users.resetE2EKey]', () => {
 			it('should refuse a user without the permission to reset another user', async () => {
 				const { user, userCredentials } = await createLoggedInUser();

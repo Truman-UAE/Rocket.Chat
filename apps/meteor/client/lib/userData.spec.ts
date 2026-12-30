@@ -69,4 +69,18 @@ describe('removeLocalUserData', () => {
 		// The sealed index stays on the device after a logout, so its catch-up time stays with it.
 		expect(createSearchIndexSyncTimeStore(absoluteUrl(''), () => 'uid-1').read()).toBe(1000);
 	});
+
+	it('keeps the app lock record and its flags across a logout', () => {
+		localStorage.setItem('Custom_AppLock:uid-1', '{"version":1}');
+		localStorage.setItem('Custom_AppLock_Locked:uid-1', '1');
+		localStorage.setItem('Custom_AppLock_Activity:uid-1', '1234');
+		localStorage.setItem('other', 'x');
+
+		removeLocalUserData();
+
+		expect(localStorage.getItem('Custom_AppLock:uid-1')).toBe('{"version":1}');
+		expect(localStorage.getItem('Custom_AppLock_Locked:uid-1')).toBe('1');
+		expect(localStorage.getItem('Custom_AppLock_Activity:uid-1')).toBe('1234');
+		expect(localStorage.getItem('other')).toBeNull();
+	});
 });

@@ -312,6 +312,7 @@ export const IUserSchema = IRocketChatRecordSchema.extend({
 	statusText: z.string().optional(),
 	statusSource: PresenceSourceSchema.optional(),
 	statusExpiresAt: TimestampSchema.optional(),
+	appLockResetAt: TimestampSchema.optional(),
 	statusId: z.string().optional(),
 	presenceDisabledByAdmin: z.boolean().optional(),
 	statusVisibilityDeniedByAdmin: z.array(z.string()).optional(),

@@ -186,8 +186,9 @@ API.v1.get(
 		tags: ['Authentication'],
 		description: `Quick information about the authenticated user.
 ### Changelog
- | Version      | Description | 
+ | Version      | Description |
  | ---------------- | ------------|
+ |9.3.0            | Added \`appLockResetAt\` property to response. |
  |1.0.0            | Added \`avatarUrl\` property to response       |
  |0.68.0            | Added \`customFields\` property.      |
  |0.48.0            | Added      |`,

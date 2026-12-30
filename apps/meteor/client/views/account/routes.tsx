@@ -36,6 +36,10 @@ declare module '@rocket.chat/ui-contexts' {
 			pathname: '/account/accessibility-and-appearance';
 			pattern: '/account/accessibility-and-appearance';
 		};
+		'app-lock': {
+			pathname: '/account/app-lock';
+			pattern: '/account/app-lock';
+		};
 	}
 }
 
@@ -78,4 +82,9 @@ registerAccountRoute('/feature-preview', {
 registerAccountRoute('/accessibility-and-appearance', {
 	name: 'accessibility-and-appearance',
 	component: lazy(() => import('@rocket.chat/ui-account').then(({ AccessibilityPage }) => ({ default: AccessibilityPage }))),
+});
+
+registerAccountRoute('/app-lock', {
+	name: 'app-lock',
+	component: lazy(() => import('../../custom/appLock/AccountAppLockRoute')),
 });

@@ -160,7 +160,7 @@ test.describe.serial('REQ-003 emergency wipe', () => {
 		}
 	});
 
-	test('repeated wrong passwords are rate limited without wiping', async ({ api }) => {
+	test('repeated wrong passwords are rate limited without wiping', async ({ page, api }) => {
 		const statuses: number[] = [];
 		for (let attempt = 0; attempt < 10 && !statuses.includes(429); attempt++) {
 			const response = await api.post('/emergency-wipe', { password: `${EMERGENCY_WIPE_PASSWORD}-${attempt}` });
@@ -168,5 +168,10 @@ test.describe.serial('REQ-003 emergency wipe', () => {
 		}
 
 		expect(statuses).toContain(429);
+
+		await page.goto('/emergency-wipe');
+		await page.locator('[data-qa="emergency-wipe-password"]').fill(EMERGENCY_WIPE_PASSWORD);
+		await page.locator('[data-qa="emergency-wipe-submit"]').click();
+		await expect(page.locator('[data-qa="emergency-wipe-error"]')).toContainText('Too many attempts. Please try again later.');
 	});
 });

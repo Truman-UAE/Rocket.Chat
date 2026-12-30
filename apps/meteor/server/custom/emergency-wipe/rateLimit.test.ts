@@ -2,7 +2,12 @@ import { describe, it } from 'node:test';
 
 import { expect } from 'chai';
 
-import { computeEmergencyWipeLockout, EMERGENCY_WIPE_BASE_LOCKOUT_MS, EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS } from './rateLimit';
+import {
+	computeEmergencyWipeLockout,
+	EMERGENCY_WIPE_BASE_LOCKOUT_MS,
+	EMERGENCY_WIPE_MAX_FAILED_ATTEMPTS,
+	mostRestrictiveLockout,
+} from './rateLimit';
 
 describe('emergency wipe lockout', () => {
 	const now = new Date('2026-12-30T10:00:00.000Z');
@@ -47,5 +52,20 @@ describe('emergency wipe lockout', () => {
 				now,
 			}),
 		).to.deep.equal({ locked: false, retryAfterSeconds: 0 });
+	});
+
+	it('picks the strictest of the per-IP and workspace-global lockouts', () => {
+		expect(mostRestrictiveLockout({ locked: false, retryAfterSeconds: 0 }, { locked: true, retryAfterSeconds: 20 })).to.deep.equal({
+			locked: true,
+			retryAfterSeconds: 20,
+		});
+		expect(mostRestrictiveLockout({ locked: true, retryAfterSeconds: 20 }, { locked: true, retryAfterSeconds: 60 })).to.deep.equal({
+			locked: true,
+			retryAfterSeconds: 60,
+		});
+		expect(mostRestrictiveLockout({ locked: true, retryAfterSeconds: 60 }, { locked: true, retryAfterSeconds: 20 })).to.deep.equal({
+			locked: true,
+			retryAfterSeconds: 60,
+		});
 	});
 });

@@ -8,7 +8,7 @@ const sandbox = sinon.createSandbox();
 const api = { broadcast: sandbox.stub() };
 const FileUpload = { getStore: sandbox.stub() };
 const notifyOnRoomChangedById = sandbox.stub();
-const notifyOnSubscriptionChangedById = sandbox.stub();
+const notifyOnSubscriptionChangedByRoomId = sandbox.stub();
 const uploadsStore = { deleteById: sandbox.stub() };
 
 const messagesModel = {
@@ -18,8 +18,8 @@ const messagesModel = {
 	findTrashFileRefs: sandbox.stub(),
 	trashDeleteMany: sandbox.stub(),
 };
-const roomsModel = { resetLastMessageById: sandbox.stub() };
-const subscriptionsModel = { resetUnreadByRoomIds: sandbox.stub(), findByRoomId: sandbox.stub() };
+const roomsModel = { resetLastMessageAndMsgCountByIds: sandbox.stub() };
+const subscriptionsModel = { resetUnreadByRoomIds: sandbox.stub() };
 const uploadsModel = { findOneById: sandbox.stub(), findAllByOriginalFileId: sandbox.stub() };
 
 let wipeWorkspaceMessages: typeof import('./wipe').wipeWorkspaceMessages;
@@ -29,7 +29,7 @@ describe('wipeWorkspaceMessages', () => {
 		mock.module('@rocket.chat/core-services', { exports: { api } });
 		mock.module('../../lib/media/file-upload', { exports: { FileUpload } });
 		mock.module('../../lib/notifyListener', {
-			exports: { notifyOnRoomChangedById, notifyOnSubscriptionChangedById },
+			exports: { notifyOnRoomChangedById, notifyOnSubscriptionChangedByRoomId },
 		});
 		mockModel('Messages', messagesModel);
 		mockModel('Rooms', roomsModel);
@@ -49,14 +49,9 @@ describe('wipeWorkspaceMessages', () => {
 		messagesModel.findTrashFileRefs.returns([]);
 		messagesModel.trashDeleteMany.resolves({ acknowledged: true, deletedCount: 0 });
 		messagesModel.setHiddenByIds.resolves({ modifiedCount: 0 });
-		roomsModel.resetLastMessageById.resolves();
+		messagesModel.clearContentByIds.resolves({ modifiedCount: 0 });
+		roomsModel.resetLastMessageAndMsgCountByIds.resolves();
 		subscriptionsModel.resetUnreadByRoomIds.resolves();
-		subscriptionsModel.findByRoomId.returns({
-			forEach: (callback: (doc: { _id: string }) => void) => {
-				callback({ _id: 'sub1' });
-				return Promise.resolve();
-			},
-		});
 	});
 
 	it('batches message content clearing, hides messages, deletes files, purges trash and resets rooms', async () => {
@@ -88,11 +83,14 @@ describe('wipeWorkspaceMessages', () => {
 		expect(uploadsStore.deleteById.calledWithExactly('file1')).to.be.true;
 		expect(uploadsStore.deleteById.calledWithExactly('file2')).to.be.true;
 		expect(api.broadcast.calledWith('notify.deleteMessageBulk', 'r1', sinon.match({ ids: ['m1', 'm2'] }))).to.be.true;
-		expect(roomsModel.resetLastMessageById.calledWithExactly('r1', null, -2)).to.be.true;
-		expect(roomsModel.resetLastMessageById.calledWithExactly('r2', null, -1)).to.be.true;
-		expect(subscriptionsModel.resetUnreadByRoomIds.calledOnceWithExactly(['r1', 'r2'])).to.be.true;
-		expect(notifyOnRoomChangedById.calledWithExactly('r1')).to.be.true;
-		expect(notifyOnSubscriptionChangedById.calledWithExactly('sub1')).to.be.true;
+		expect(roomsModel.resetLastMessageAndMsgCountByIds.firstCall.args).to.deep.equal([['r1']]);
+		expect(roomsModel.resetLastMessageAndMsgCountByIds.secondCall.args).to.deep.equal([['r2']]);
+		expect(subscriptionsModel.resetUnreadByRoomIds.firstCall.args).to.deep.equal([['r1']]);
+		expect(subscriptionsModel.resetUnreadByRoomIds.secondCall.args).to.deep.equal([['r2']]);
+		expect(notifyOnRoomChangedById.firstCall.args).to.deep.equal([['r1']]);
+		expect(notifyOnRoomChangedById.secondCall.args).to.deep.equal([['r2']]);
+		expect(notifyOnSubscriptionChangedByRoomId.calledWithExactly('r1')).to.be.true;
+		expect(notifyOnSubscriptionChangedByRoomId.calledWithExactly('r2')).to.be.true;
 	});
 
 	it('is idempotent when no message needs changes', async () => {
@@ -107,8 +105,33 @@ describe('wipeWorkspaceMessages', () => {
 			roomsAffected: 0,
 		});
 		expect(messagesModel.clearContentByIds.called).to.be.false;
-		expect(roomsModel.resetLastMessageById.called).to.be.false;
+		expect(roomsModel.resetLastMessageAndMsgCountByIds.called).to.be.false;
 		expect(messagesModel.trashDeleteMany.calledOnce).to.be.true;
+	});
+
+	it('resets room counters before hiding so a failure after the batch keeps the reset', async () => {
+		messagesModel.findIdsAndRidsBatchAfterId
+			.onFirstCall()
+			.resolves([{ _id: 'm1', rid: 'r1' }])
+			.onSecondCall()
+			.resolves([]);
+		messagesModel.clearContentByIds.onFirstCall().resolves({ modifiedCount: 1 });
+		messagesModel.trashDeleteMany.rejects(new Error('trash failed'));
+
+		await expect(wipeWorkspaceMessages()).to.be.rejectedWith('trash failed');
+
+		sinon.assert.calledOnceWithExactly(roomsModel.resetLastMessageAndMsgCountByIds, ['r1']);
+		sinon.assert.calledOnceWithExactly(subscriptionsModel.resetUnreadByRoomIds, ['r1']);
+		sinon.assert.calledOnceWithExactly(messagesModel.setHiddenByIds, ['m1'], true);
+		sinon.assert.callOrder(roomsModel.resetLastMessageAndMsgCountByIds, messagesModel.setHiddenByIds);
+
+		messagesModel.trashDeleteMany.resolves({ acknowledged: true, deletedCount: 0 });
+		messagesModel.findIdsAndRidsBatchAfterId.resolves([]);
+
+		const retryResult = await wipeWorkspaceMessages();
+
+		expect(retryResult.clearedMessages).to.equal(0);
+		sinon.assert.calledOnce(roomsModel.resetLastMessageAndMsgCountByIds);
 	});
 
 	it('deletes files referenced by trashed messages before purging the trash', async () => {

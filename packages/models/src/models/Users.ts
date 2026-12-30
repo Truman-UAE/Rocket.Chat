@@ -1750,6 +1750,10 @@ export class UsersRaw extends BaseRaw<IUser, DefaultFields<IUser>> implements IU
 		);
 	}
 
+	setAppLockResetAt(userId: IUser['_id'], resetAt: Date) {
+		return this.updateOne({ _id: userId }, { $set: { appLockResetAt: resetAt } });
+	}
+
 	unsetOneLoginToken(_id: IUser['_id'], token: string) {
 		const update = {
 			$pull: {

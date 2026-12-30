@@ -14,6 +14,7 @@ export const getBaseUserFields = (allowServiceKeys = false): UserFields => ({
 	'statusSource': 1,
 	'presenceDisabledByAdmin': 1,
 	'statusExpiresAt': 1,
+	'appLockResetAt': 1,
 	'statusConnection': 1,
 	'bio': 1,
 	'avatarOrigin': 1,

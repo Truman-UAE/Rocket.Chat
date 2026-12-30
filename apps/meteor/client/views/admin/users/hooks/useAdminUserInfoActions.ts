@@ -9,6 +9,7 @@ import type { AdminUsersTab } from '../AdminUsersPage';
 import { useChangeAdminStatusAction } from './useChangeAdminStatusAction';
 import { useChangeUserStatusAction } from './useChangeUserStatusAction';
 import { useDeleteUserAction } from './useDeleteUserAction';
+import { useResetAppLockAction } from './useResetAppLockAction';
 import { useResetE2EEKeyAction } from './useResetE2EEKeyAction';
 import { useResetTOTPAction } from './useResetTOTPAction';
 
@@ -95,6 +96,7 @@ export const useAdminUserInfoActions = ({
 	const deleteUserAction = useDeleteUserAction(userId, onChange, onReload);
 	const resetTOTPAction = useResetTOTPAction(userId);
 	const resetE2EKeyAction = useResetE2EEKeyAction(userId);
+	const resetAppLockAction = useResetAppLockAction(userId);
 
 	const directMessageClick = useCallback(
 		() =>
@@ -137,6 +139,7 @@ export const useAdminUserInfoActions = ({
 			...(isNotPendingDeactivatedNorFederated && changeAdminStatusAction && { changeAdminStatusAction }),
 			...(isNotPendingDeactivatedNorFederated && resetE2EKeyAction && { resetE2EKeyAction }),
 			...(isNotPendingDeactivatedNorFederated && resetTOTPAction && { resetTOTPAction }),
+			...(isNotPendingDeactivatedNorFederated && resetAppLockAction && { resetAppLockAction }),
 			...(changeUserStatusAction && !isFederatedUser && { changeUserStatusAction }),
 			...(deleteUserAction && { deleteUserAction }),
 		}),
@@ -152,6 +155,7 @@ export const useAdminUserInfoActions = ({
 			isNotPendingDeactivatedNorFederated,
 			resetE2EKeyAction,
 			resetTOTPAction,
+			resetAppLockAction,
 			t,
 		],
 	);

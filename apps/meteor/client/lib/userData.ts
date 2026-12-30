@@ -23,6 +23,7 @@ type RawUserData = Serialized<
 		| 'statusDefault'
 		| 'statusText'
 		| 'statusExpiresAt'
+		| 'appLockResetAt'
 		| 'statusConnection'
 		| 'avatarOrigin'
 		| 'utcOffset'
@@ -168,6 +169,9 @@ export const synchronizeUserData = async (uid: IUser['_id']): Promise<RawUserDat
 			}),
 			...(meFields.statusExpiresAt && {
 				statusExpiresAt: new Date(meFields.statusExpiresAt),
+			}),
+			...(meFields.appLockResetAt && {
+				appLockResetAt: new Date(meFields.appLockResetAt),
 			}),
 			ldap: Boolean(ldap),
 			createdAt: meFields.createdAt != null ? new Date(meFields.createdAt) : (existingUser?.createdAt ?? new Date()),

@@ -17,12 +17,33 @@ test.describe.serial('REQ-001 disappearing messages', () => {
 	let connection: MongoClient;
 	let channelId: string;
 	const channelName = faker.string.uuid();
-	const keptText = `kept-${faker.string.uuid()}`;
 
 	const messages = () => connection.db().collection<IMessage>('rocketchat_message');
 	const rooms = () => connection.db().collection<IRoom>('rocketchat_room');
 
 	const findMessage = (msg: string) => messages().findOne({ rid: channelId, msg });
+	const roomMessages = () => messages().countDocuments({ rid: channelId });
+
+	const forceNextClearPast = async () => {
+		const forced = new Date(Date.now() - 60_000);
+		await rooms().updateOne({ _id: channelId }, { $set: { 'disappearing.nextClearAt': forced } });
+		return forced;
+	};
+
+	const expectRoomEmpty = async (getHistoryLength: () => Promise<number>) => {
+		await expect.poll(roomMessages, { timeout: 10_000 }).toBe(0);
+		await expect.poll(getHistoryLength, { timeout: 10_000 }).toBe(0);
+	};
+
+	const withHistoryLength =
+		(api: {
+			get: (endpoint: string, params?: { roomId: string; count: number }) => Promise<{ json: () => Promise<{ messages: unknown[] }> }>;
+		}) =>
+		async () => {
+			const response = await api.get('/rooms.history', { roomId: channelId, count: 50 });
+			const { messages: history } = await response.json();
+			return history.length;
+		};
 
 	test.beforeAll(async ({ api }) => {
 		connection = await MongoClient.connect(URL_MONGODB);
@@ -43,13 +64,12 @@ test.describe.serial('REQ-001 disappearing messages', () => {
 		await poHomeChannel.goto();
 	});
 
-	test('deletes messages whose expiry passed, keeps older messages and broadcasts the deletion', async ({ api }) => {
+	test('clears every message in the room when nextClearAt passes, including messages sent before the TTL was enabled', async ({ api }) => {
 		await poHomeChannel.navbar.openChat(channelName);
 
 		const oldText = `before-${faker.string.uuid()}`;
 		await poHomeChannel.content.sendMessage(oldText);
 		await expect.poll(async () => (await findMessage(oldText)) !== null).toBe(true);
-		expect((await findMessage(oldText))?.expiresAt).toBeUndefined();
 
 		await poHomeChannel.roomToolbar.openRoomInfo();
 		await poHomeChannel.tabs.room.btnEdit.click();
@@ -58,47 +78,54 @@ test.describe.serial('REQ-001 disappearing messages', () => {
 		await poHomeChannel.toastMessage.dismissToast();
 
 		await expect.poll(async () => (await rooms().findOne({ _id: channelId }))?.disappearing?.ttlDays).toBe(1);
+		const scheduled = (await rooms().findOne({ _id: channelId }))?.disappearing?.nextClearAt;
+		expect(scheduled).toBeInstanceOf(Date);
+		if (!scheduled) {
+			throw new Error('Expected a next clear time on the room');
+		}
+		expect(Math.abs(scheduled.getTime() - (Date.now() + DAY_MS))).toBeLessThan(60_000);
 
 		const newText = `after-${faker.string.uuid()}`;
 		await poHomeChannel.content.sendMessage(newText);
 		await expect.poll(async () => (await findMessage(newText)) !== null).toBe(true);
+		expect(await roomMessages()).toBeGreaterThanOrEqual(2);
 
-		const newMessage = await findMessage(newText);
-		if (!newMessage?.expiresAt) {
-			throw new Error('Expected expiresAt on a message sent with a TTL');
-		}
-		expect(Math.abs(newMessage.expiresAt.getTime() - (newMessage.ts.getTime() + DAY_MS))).toBeLessThan(60_000);
+		const forced = await forceNextClearPast();
 
-		const historyBefore = await api.get('/rooms.history', { roomId: channelId });
-		const { messages: beforeMessages } = await historyBefore.json();
-		expect(beforeMessages.find((message: { _id: string }) => message._id === newMessage?._id)?.expiresAt).toBeTruthy();
-
-		await messages().updateOne({ _id: newMessage?._id }, { $set: { expiresAt: new Date(Date.now() - 60_000) } });
-
-		await expect.poll(async () => (await findMessage(newText)) === null, { timeout: 10_000 }).toBe(true);
+		await expectRoomEmpty(withHistoryLength(api));
+		await expect(poHomeChannel.content.getMessageByText(oldText)).toHaveCount(0, { timeout: 10_000 });
 		await expect(poHomeChannel.content.getMessageByText(newText)).toHaveCount(0, { timeout: 10_000 });
 
 		await expect
-			.poll(
-				async () => {
-					const response = await api.get('/rooms.history', { roomId: channelId, count: 50 });
-					const { messages: history } = await response.json();
-					return history.some((message: { _id: string }) => message._id === newMessage?._id);
-				},
-				{ timeout: 10_000 },
-			)
-			.toBe(false);
-
-		expect(await findMessage(oldText)).not.toBeNull();
-		await expect(poHomeChannel.content.getMessageByText(oldText)).toBeVisible();
-
-		await poHomeChannel.content.sendMessage(keptText);
-		await expect.poll(async () => (await findMessage(keptText)) !== null).toBe(true);
-		expect((await findMessage(keptText))?.expiresAt).toBeInstanceOf(Date);
+			.poll(async () => (await rooms().findOne({ _id: channelId }))?.disappearing?.nextClearAt?.getTime(), { timeout: 10_000 })
+			.toBe(forced.getTime() + DAY_MS);
 	});
 
-	test('shows the stored TTL on a fresh load, then stops setting expiresAt after disabling TTL', async () => {
+	test('clears again on the next cycle after a new message is sent', async ({ api }) => {
 		await poHomeChannel.navbar.openChat(channelName);
+
+		const cycleText = `cycle-${faker.string.uuid()}`;
+		await poHomeChannel.content.sendMessage(cycleText);
+		await expect.poll(async () => (await findMessage(cycleText)) !== null).toBe(true);
+		expect(await roomMessages()).toBe(1);
+
+		const forced = await forceNextClearPast();
+
+		await expectRoomEmpty(withHistoryLength(api));
+		await expect(poHomeChannel.content.getMessageByText(cycleText)).toHaveCount(0, { timeout: 10_000 });
+
+		await expect
+			.poll(async () => (await rooms().findOne({ _id: channelId }))?.disappearing?.nextClearAt?.getTime(), { timeout: 10_000 })
+			.toBe(forced.getTime() + DAY_MS);
+	});
+
+	test('keeps remaining messages and removes the clear point after disabling TTL', async ({ api }) => {
+		await poHomeChannel.navbar.openChat(channelName);
+
+		const remainingText = `remaining-${faker.string.uuid()}`;
+		await poHomeChannel.content.sendMessage(remainingText);
+		await expect.poll(async () => (await findMessage(remainingText)) !== null).toBe(true);
+
 		await poHomeChannel.roomToolbar.openRoomInfo();
 		await poHomeChannel.tabs.room.btnEdit.click();
 		await expect(poHomeChannel.tabs.editRoom.selectDisappearingMessages).toContainText('1 day');
@@ -107,12 +134,17 @@ test.describe.serial('REQ-001 disappearing messages', () => {
 		await poHomeChannel.tabs.editRoom.btnSave.click();
 		await poHomeChannel.toastMessage.dismissToast();
 
-		await expect.poll(async () => (await rooms().findOne({ _id: channelId }))?.disappearing?.ttlDays).toBeUndefined();
-		expect((await findMessage(keptText))?.expiresAt).toBeInstanceOf(Date);
+		await expect.poll(async () => (await rooms().findOne({ _id: channelId }))?.disappearing).toBeUndefined();
+		await expect.poll(async () => (await findMessage(remainingText)) !== null).toBe(true);
 
-		const plainText = `plain-${faker.string.uuid()}`;
-		await poHomeChannel.content.sendMessage(plainText);
-		await expect.poll(async () => (await findMessage(plainText)) !== null).toBe(true);
-		expect((await findMessage(plainText))?.expiresAt).toBeUndefined();
+		await new Promise((resolve) => setTimeout(resolve, 3000));
+
+		expect(await findMessage(remainingText)).not.toBeNull();
+		expect(await roomMessages()).toBe(1);
+		await expect(poHomeChannel.content.getMessageByText(remainingText)).toBeVisible();
+
+		const response = await api.get('/rooms.history', { roomId: channelId, count: 50 });
+		const { messages: history } = await response.json();
+		expect(history.map((message: { msg: string }) => message.msg)).toContain(remainingText);
 	});
 });

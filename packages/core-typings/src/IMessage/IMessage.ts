@@ -169,7 +169,6 @@ export const IMessageSchema = z.object({
 	tmid: z.string().optional(),
 	tshow: z.boolean().optional(),
 	ts: TimestampSchema,
-	expiresAt: TimestampSchema.optional(),
 	mentions: z.array(MessageMentionSchema).optional(),
 
 	groupable: z.boolean().optional(),

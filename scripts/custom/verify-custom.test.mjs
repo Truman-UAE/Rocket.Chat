@@ -1,0 +1,219 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { checkBoundary, checkCustomTests, checkReqDocs } from './verify-custom.mjs';
+
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'verify-custom.mjs');
+const REQ_DIR = 'docs/custom/requirements';
+
+const write = (root, path, content) => {
+	mkdirSync(join(root, path, '..'), { recursive: true });
+	writeFileSync(join(root, path), content);
+};
+
+const fixture = (files) => {
+	const root = mkdtempSync(join(tmpdir(), 'verify-custom-'));
+	for (const [path, content] of Object.entries(files)) write(root, path, content);
+	return root;
+};
+
+const reqDoc = (id) =>
+	[
+		`# ${id}: title`,
+		'',
+		'- Door: two-way',
+		'',
+		'## Intent',
+		'text',
+		'',
+		'## Done (machine-checkable)',
+		'- [ ] check',
+		'',
+		'## Boundary',
+		'text',
+		'',
+		'## Verification / evidence',
+		'- e2e',
+		'',
+	].join('\n');
+
+const reqFixture = (extras = {}) =>
+	fixture({
+		[`${REQ_DIR}/README.md`]: '# Custom requirements\n\n| [REQ-001](REQ-001.md) |\n',
+		[`${REQ_DIR}/REQ-001.md`]: reqDoc('REQ-001'),
+		...extras,
+	});
+
+test('req-docs passes when headings, Door and index are present', () => {
+	const root = reqFixture();
+	assert.deepEqual(checkReqDocs(root), { ok: true, errors: [] });
+});
+
+test('req-docs flags missing headings and missing Door line', () => {
+	const root = reqFixture({
+		[`${REQ_DIR}/REQ-001.md`]: '# REQ-001\n\n## Intent\n\n## Done\n\n## Verification / evidence\n',
+	});
+	const { ok, errors } = checkReqDocs(root);
+	assert.equal(ok, false);
+	assert.ok(errors.some((e) => e.includes('REQ-001.md: missing heading "## Boundary"')));
+	assert.ok(errors.some((e) => e.includes('REQ-001.md: missing "- Door:" line')));
+});
+
+test('req-docs flags README index entries missing or stale', () => {
+	const root = reqFixture({
+		[`${REQ_DIR}/REQ-002.md`]: reqDoc('REQ-002'),
+		[`${REQ_DIR}/README.md`]: '# Custom requirements\n\n[REQ-001](REQ-001.md)\n[REQ-999](./REQ-999.md)\n',
+	});
+	const { ok, errors } = checkReqDocs(root);
+	assert.equal(ok, false);
+	assert.ok(errors.some((e) => e.includes('missing index entry for REQ-002.md')));
+	assert.ok(errors.some((e) => e.includes('index entry for missing REQ-999.md')));
+});
+
+test('boundary flags EE paths unless allowed', () => {
+	const changed = ['apps/meteor/ee/client/a.tsx', 'ee/packages/x.ts', 'apps/meteor/server/b.ts'];
+	assert.equal(checkBoundary(changed).ok, false);
+	assert.deepEqual(checkBoundary(changed).errors, [
+		'touches EE path: apps/meteor/ee/client/a.tsx',
+		'touches EE path: ee/packages/x.ts',
+	]);
+	assert.equal(checkBoundary(changed, { allowEe: true }).ok, true);
+	assert.equal(checkBoundary(['apps/meteor/server/b.ts', 'packages/core-typings/src/IRoom.ts']).ok, true);
+});
+
+test('custom-tests rejects an added empty custom e2e spec', () => {
+	const root = fixture({ 'apps/meteor/tests/e2e/custom/req-001-x.spec.ts': "import { expect } from '../utils/test';\n" });
+	const { ok, errors } = checkCustomTests(root, {
+		changedFiles: ['apps/meteor/tests/e2e/custom/req-001-x.spec.ts'],
+		addedFiles: ['apps/meteor/tests/e2e/custom/req-001-x.spec.ts'],
+	});
+	assert.equal(ok, false);
+	assert.ok(errors[0].includes('no test( or test.describe( block'));
+});
+
+test('custom-tests accepts custom e2e specs with test or test.describe', () => {
+	const withTest = fixture({ 'apps/meteor/tests/e2e/custom/a.spec.ts': "test('does x', () => {});\n" });
+	assert.equal(
+		checkCustomTests(withTest, {
+			changedFiles: ['apps/meteor/tests/e2e/custom/a.spec.ts'],
+			addedFiles: ['apps/meteor/tests/e2e/custom/a.spec.ts'],
+		}).ok,
+		true,
+	);
+	const withDescribe = fixture({ 'apps/meteor/tests/e2e/custom/b.spec.ts': "test.describe.serial('b', () => {});\n" });
+	assert.equal(
+		checkCustomTests(withDescribe, {
+			changedFiles: ['apps/meteor/tests/e2e/custom/b.spec.ts'],
+			addedFiles: ['apps/meteor/tests/e2e/custom/b.spec.ts'],
+		}).ok,
+		true,
+	);
+});
+
+test('custom-tests requires a test change when server or model code changes', () => {
+	const root = fixture({});
+	const serverOnly = { changedFiles: ['apps/meteor/server/lib/x.ts'], addedFiles: [] };
+	assert.equal(checkCustomTests(root, serverOnly).ok, false);
+	const modelOnly = { changedFiles: ['packages/models/src/models/Rooms.ts'], addedFiles: [] };
+	assert.equal(checkCustomTests(root, modelOnly).ok, false);
+	assert.equal(
+		checkCustomTests(root, {
+			changedFiles: ['apps/meteor/server/lib/x.ts', 'apps/meteor/server/lib/x.test.ts'],
+			addedFiles: ['apps/meteor/server/lib/x.test.ts'],
+		}).ok,
+		true,
+	);
+	assert.equal(
+		checkCustomTests(root, {
+			changedFiles: ['packages/models/src/models/Rooms.ts', 'apps/meteor/tests/e2e/custom/x.spec.ts'],
+			addedFiles: [],
+		}).ok,
+		true,
+	);
+});
+
+const gitFixture = () => {
+	const root = fixture({});
+	const env = {
+		...process.env,
+		GIT_AUTHOR_NAME: 'Test',
+		GIT_AUTHOR_EMAIL: 'test@example.com',
+		GIT_COMMITTER_NAME: 'Test',
+		GIT_COMMITTER_EMAIL: 'test@example.com',
+	};
+	const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', env });
+	git('init', '-b', 'main');
+	write(root, `${REQ_DIR}/README.md`, '# Custom requirements\n\n- [REQ-001](REQ-001.md)\n');
+	write(root, `${REQ_DIR}/REQ-001.md`, reqDoc('REQ-001'));
+	git('add', '.');
+	git('commit', '-m', 'base');
+	git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+	git('checkout', '-b', 'feat');
+	return {
+		root,
+		git,
+		commit: (message) => {
+			git('add', '-A');
+			git('commit', '-m', message);
+		},
+		run: (args = [], extraEnv = {}) =>
+			spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...extraEnv } }),
+	};
+};
+
+test('cli: default base origin/main catches EE changes', () => {
+	const repo = gitFixture();
+	write(repo.root, 'ee/server/x.ts', 'export {};\n');
+	repo.commit('touch ee');
+	const result = repo.run();
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/server\/x\.ts/);
+});
+
+test('cli: [allow-ee] in commit message or PR_BODY allows EE changes', () => {
+	const withMarker = gitFixture();
+	write(withMarker.root, 'apps/meteor/ee/x.ts', 'export {};\n');
+	withMarker.commit('touch ee [allow-ee]');
+	const first = withMarker.run();
+	assert.equal(first.status, 0);
+	assert.match(first.stdout, /PASS boundary \(EE allowed\)/);
+
+	const withBody = gitFixture();
+	write(withBody.root, 'ee/x.ts', 'export {};\n');
+	withBody.commit('touch ee');
+	assert.equal(withBody.run([], { PR_BODY: 'please allow [allow-ee]' }).status, 0);
+	assert.equal(withBody.run().status, 1);
+});
+
+test('cli: --allow-ee bypasses boundary and --skip-test-check skips test heuristic', () => {
+	const repo = gitFixture();
+	write(repo.root, 'ee/x.ts', 'export {};\n');
+	write(repo.root, 'apps/meteor/server/lib/x.ts', 'export {};\n');
+	repo.commit('ee + server');
+	const failing = repo.run(['--allow-ee']);
+	assert.equal(failing.status, 1);
+	assert.match(failing.stdout, /PASS boundary \(EE allowed\)/);
+	assert.match(failing.stdout, /FAIL custom-tests:/);
+
+	const skipped = repo.run(['--allow-ee', '--skip-test-check']);
+	assert.equal(skipped.status, 0);
+	assert.match(skipped.stdout, /SKIP custom-tests/);
+});
+
+test('cli: added custom e2e spec must contain a test', () => {
+	const repo = gitFixture();
+	write(repo.root, 'apps/meteor/tests/e2e/custom/req-009.spec.ts', '');
+	repo.commit('empty spec');
+	const empty = repo.run();
+	assert.equal(empty.status, 1);
+	assert.match(empty.stdout, /FAIL custom-tests:.*no test/);
+
+	write(repo.root, 'apps/meteor/tests/e2e/custom/req-009.spec.ts', "test.describe('x', () => { test('y', () => {}); });\n");
+	repo.commit('fill spec');
+	assert.equal(repo.run().status, 0);
+});

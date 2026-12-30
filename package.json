@@ -33,7 +33,9 @@
 		"lint:spacing": "node scripts/spacing-scale/check.mjs",
 		"storybook": "yarn workspace @rocket.chat/meteor run storybook",
 		"test-storybook": "turbo run test-storybook",
-		"testunit": "turbo run testunit"
+		"test:verify-custom": "node --test scripts/custom/verify-custom.test.mjs",
+		"testunit": "turbo run testunit",
+		"verify:custom": "node scripts/custom/verify-custom.mjs"
 	},
 	"resolutions": {
 		"file-type@npm:^16.5.4": "patch:file-type@npm%3A16.5.4#~/.yarn/patches/file-type-npm-16.5.4-d653e66a40.patch",

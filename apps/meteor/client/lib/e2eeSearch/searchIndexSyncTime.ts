@@ -33,14 +33,20 @@ const isKeptAtLogout = (key: string, value: string | null) => key.startsWith(syn
 
 /**
  * Clears the local storage of this page, but keeps the catch-up times: the sealed index stays on the device after a
- * logout, and its catch-up time must stay with it.
+ * logout, and its catch-up time must stay with it. Any key `alsoKeep` accepts survives too.
  */
-export const clearLocalStorageKeepingSearchIndexSyncTimes = (): void => {
+export const clearLocalStorageKeepingSearchIndexSyncTimes = (alsoKeep?: (key: string, value: string | null) => boolean): void => {
 	const removed: string[] = [];
 	try {
 		for (let i = 0; i < window.localStorage.length; i++) {
 			const key = window.localStorage.key(i);
-			if (key !== null && !isKeptAtLogout(key, window.localStorage.getItem(key))) removed.push(key);
+			if (key === null) {
+				continue;
+			}
+			const value = window.localStorage.getItem(key);
+			if (!isKeptAtLogout(key, value) && !alsoKeep?.(key, value)) {
+				removed.push(key);
+			}
 		}
 	} catch {
 		// A local storage that cannot be read is cleared, catch-up times included: the next open indexes the rooms again.

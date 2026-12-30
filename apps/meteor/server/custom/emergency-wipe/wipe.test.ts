@@ -146,4 +146,33 @@ describe('wipeWorkspaceMessages', () => {
 		expect(uploadsStore.deleteById.calledWithExactly('file3')).to.be.true;
 		expect(uploadsStore.deleteById.calledWithExactly('file4')).to.be.true;
 	});
+
+	it('resets room counters when the wiped messages were already hidden', async () => {
+		messagesModel.findIdsAndRidsBatchAfterId
+			.onFirstCall()
+			.resolves([{ _id: 'm1', rid: 'r1', _hidden: true }])
+			.onSecondCall()
+			.resolves([]);
+		messagesModel.clearContentByIds.resolves({ modifiedCount: 1 });
+
+		const result = await wipeWorkspaceMessages();
+
+		expect(result.clearedMessages).to.equal(1);
+		expect(result.roomsAffected).to.equal(1);
+		sinon.assert.calledOnceWithExactly(roomsModel.resetLastMessageAndMsgCountByIds, ['r1']);
+		sinon.assert.calledOnceWithExactly(subscriptionsModel.resetUnreadByRoomIds, ['r1']);
+	});
+
+	it('deletes derived uploads even when the parent upload row is already gone', async () => {
+		messagesModel.findIdsAndRidsBatchAfterId.resolves([]);
+		messagesModel.findTrashFileRefs.returns([{ file: { _id: 'file1' } }]);
+		uploadsModel.findAllByOriginalFileId.withArgs('file1').returns({ toArray: async () => [{ _id: 'thumb1' }] });
+		uploadsModel.findOneById.callsFake(async (id: string) => (id === 'thumb1' ? { _id: id } : null));
+
+		const result = await wipeWorkspaceMessages();
+
+		expect(result.deletedFiles).to.equal(1);
+		expect(uploadsStore.deleteById.calledWithExactly('thumb1')).to.be.true;
+		expect(uploadsStore.deleteById.calledWithExactly('file1')).to.be.false;
+	});
 });

@@ -8,6 +8,7 @@ import {
 	validateBadRequestErrorResponse,
 	validateForbiddenErrorResponse,
 	validateInternalErrorResponse,
+	validateSuccessResponse,
 	validateUnauthorizedErrorResponse,
 } from '@rocket.chat/rest-typings';
 import type { EmergencyWipeLastRun, EmergencyWipeResult } from '@rocket.chat/rest-typings';
@@ -20,15 +21,6 @@ import { notifyOnSettingChangedById } from '../../lib/notifyListener';
 import { settings } from '../../settings';
 import { updateAuditedByUser } from '../../settings/lib/auditedSettingUpdates';
 import { API } from '../api';
-
-const emergencyWipeSuccessResponseSchema = ajv.compile<void>({
-	type: 'object',
-	properties: {
-		success: { type: 'boolean', enum: [true] },
-	},
-	required: ['success'],
-	additionalProperties: false,
-});
 
 const emergencyWipeResponseSchema = ajv.compile<EmergencyWipeResult & { success: true }>({
 	type: 'object',
@@ -121,7 +113,7 @@ API.v1.post(
 		twoFactorRequired: true,
 		body: isEmergencyWipeSetPasswordProps,
 		response: {
-			200: emergencyWipeSuccessResponseSchema,
+			200: validateSuccessResponse,
 			400: validateBadRequestErrorResponse,
 			401: validateUnauthorizedErrorResponse,
 			403: validateForbiddenErrorResponse,
@@ -244,7 +236,7 @@ Repeated calls are idempotent. Wrong passwords are rate limited and backed off p
 		const actor: IAuditServerActor =
 			this.userId && this.user
 				? { type: 'user', _id: this.userId, username: String(this.user.username), ip, useragent }
-				: { type: 'system', reason: 'emergency-wipe' };
+				: { type: 'system', reason: 'emergency-wipe', ip };
 
 		await ServerEvents.createAuditServerEvent('emergency-wipe.performed', { ...result, scope: 'workspace', ip, useragent }, actor);
 

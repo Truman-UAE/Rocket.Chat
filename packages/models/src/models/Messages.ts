@@ -33,50 +33,39 @@ import type {
 import { readSecondaryPreferred } from '../database/database';
 import { BaseRaw, type TrashStore } from './BaseRaw';
 
-const messageContentConditions = [
-	{ msg: { $ne: '' } },
-	{ attachments: { $exists: true, $ne: [] } },
-	{ file: { $exists: true } },
-	{ files: { $exists: true, $ne: [] } },
-	{ fileUpload: { $exists: true } },
-	{ urls: { $exists: true, $ne: [] } },
-	{ blocks: { $exists: true, $ne: [] } },
-	{ md: { $exists: true } },
-	{ html: { $exists: true } },
-	{ tokens: { $exists: true, $ne: [] } },
-	{ translations: { $exists: true } },
-	{ content: { $exists: true } },
-	{ e2eMentions: { $exists: true } },
-	{ mentions: { $exists: true, $ne: [] } },
-	{ reactions: { $exists: true } },
-	{ actionLinks: { $exists: true, $ne: [] } },
-	{ location: { $exists: true } },
-	{ customFields: { $exists: true } },
-	{ slaData: { $exists: true } },
-	{ priorityData: { $exists: true } },
-] as Filter<IMessage>[];
+const messageContentFields = [
+	'attachments',
+	'file',
+	'files',
+	'fileUpload',
+	'urls',
+	'blocks',
+	'md',
+	'html',
+	'tokens',
+	'translations',
+	'content',
+	'e2eMentions',
+	'mentions',
+	'reactions',
+	'actionLinks',
+	'location',
+	'customFields',
+	'slaData',
+	'priorityData',
+	'navigation',
+	'transferData',
+	'requestData',
+	'comment',
+	'token',
+] as const;
 
-const messageContentUnset = {
-	attachments: 1,
-	file: 1,
-	files: 1,
-	fileUpload: 1,
-	urls: 1,
-	blocks: 1,
-	md: 1,
-	html: 1,
-	tokens: 1,
-	translations: 1,
-	content: 1,
-	e2eMentions: 1,
-	mentions: 1,
-	reactions: 1,
-	actionLinks: 1,
-	location: 1,
-	customFields: 1,
-	slaData: 1,
-	priorityData: 1,
-} as const;
+const messageContentConditions: Filter<IMessage>[] = [
+	{ msg: { $ne: '' } },
+	...messageContentFields.map((field) => ({ [field]: { $exists: true, $ne: [] } })),
+];
+
+const messageContentUnset: UpdateFilter<IMessage>['$unset'] = Object.fromEntries(messageContentFields.map((field) => [field, 1]));
 
 export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 	constructor(db: Db, trash?: TrashStore<RocketChatRecordDeleted<IMessage>>) {
@@ -174,6 +163,7 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 		const query = {
 			rid: roomId,
 			t: type,
+			_hidden: { $ne: true },
 		};
 
 		return this.findPaginated<T, O>(query, options);
@@ -2008,7 +1998,7 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 			{ _id: { $in: ids }, $or: messageContentConditions },
 			{
 				$set: { msg: '' },
-				$unset: messageContentUnset as UpdateFilter<IMessage>['$unset'],
+				$unset: messageContentUnset,
 			},
 		);
 	}

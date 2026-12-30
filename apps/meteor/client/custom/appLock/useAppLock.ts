@@ -67,6 +67,11 @@ export const useAppLock = (): AppLockContextValue => {
 	const [record, setRecord] = useState<AppLockRecord | null>(() => (enabled && userId ? readAppLockRecord(userId) : null));
 	const [locked, setLockedState] = useState<boolean>(() => Boolean(enabled && userId && readAppLockRecord(userId) && readLocked(userId)));
 	const trackerRef = useRef<IdleTracker | undefined>(undefined);
+	const resetAtRef = useRef(resetAt);
+
+	useEffect(() => {
+		resetAtRef.current = resetAt;
+	}, [resetAt]);
 
 	useEffect(() => {
 		if (!enabled || !userId) {
@@ -233,7 +238,7 @@ export const useAppLock = (): AppLockContextValue => {
 				hash: hashed.hash,
 				timeoutMinutes: config.timeoutMinutes,
 				lockOnHidden: config.lockOnHidden,
-				resetAt: resetAt ?? 0,
+				resetAt: resetAtRef.current ?? 0,
 			};
 			writeAppLockRecord(userId, nextRecord);
 			writeActivity(userId, Date.now());
@@ -241,7 +246,7 @@ export const useAppLock = (): AppLockContextValue => {
 			setRecord(nextRecord);
 			setLockedState(false);
 		},
-		[enabled, resetAt, userId],
+		[enabled, userId],
 	);
 
 	const removeConfig = useCallback(() => {

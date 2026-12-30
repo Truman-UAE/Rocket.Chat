@@ -175,4 +175,28 @@ describe('wipeWorkspaceMessages', () => {
 		expect(uploadsStore.deleteById.calledWithExactly('thumb1')).to.be.true;
 		expect(uploadsStore.deleteById.calledWithExactly('file1')).to.be.false;
 	});
+
+	it('continues clearing and hiding when an upload deletion fails', async () => {
+		messagesModel.findIdsAndRidsBatchAfterId
+			.onFirstCall()
+			.resolves([
+				{ _id: 'm1', rid: 'r1', file: { _id: 'file1' } },
+				{ _id: 'm2', rid: 'r1', file: { _id: 'file2' } },
+			])
+			.onSecondCall()
+			.resolves([]);
+		messagesModel.clearContentByIds.resolves({ modifiedCount: 2 });
+		uploadsStore.deleteById.callsFake(async (id: string) => {
+			if (id === 'file1') {
+				throw new Error('storage failure');
+			}
+		});
+
+		const result = await wipeWorkspaceMessages();
+
+		expect(result.clearedMessages).to.equal(2);
+		expect(result.deletedFiles).to.equal(1);
+		sinon.assert.calledOnceWithExactly(messagesModel.setHiddenByIds, ['m1', 'm2'], true);
+		sinon.assert.calledOnceWithExactly(roomsModel.resetLastMessageAndMsgCountByIds, ['r1']);
+	});
 });

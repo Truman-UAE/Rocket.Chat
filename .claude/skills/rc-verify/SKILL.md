@@ -14,8 +14,9 @@ Full runbook and timings: `docs/custom/verify.md`.
 3. Run the focused e2e spec from `apps/meteor`:
    `MONGO_URL='mongodb://127.0.0.1:3101/meteor?retryWrites=false' yarn test:e2e ./tests/e2e/<spec>.ts`
 4. If rerun fails with `App already has an associated runtime`: stop dev, remove `apps/meteor/.meteor/local/db`, restart dev, rerun.
-5. Also run: `yarn lint`, `yarn format:check`, focused unit/API tests (`yarn testunit`, `.testunit:server`, `.testapi` as applicable).
-6. Evidence to report: command output, e2e result, screenshot/video/trace path (e.g. `tests/e2e/.playwright/...`).
+5. Deterministic guardrails: `node scripts/custom/verify-custom.mjs` (or `yarn verify:custom`); fix every `FAIL` before continuing. EE changes need `--allow-ee` or `[allow-ee]` in the commit/PR body.
+6. Also run: `yarn lint`, `yarn format:check`, focused unit/API tests (`yarn testunit`, `.testunit:server`, `.testapi` as applicable).
+7. Evidence to report: command output, e2e result, screenshot/video/trace path (e.g. `tests/e2e/.playwright/...`).
 
 ## Feature map (v0)
 

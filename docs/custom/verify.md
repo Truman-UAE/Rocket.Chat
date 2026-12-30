@@ -64,6 +64,21 @@ MONGO_URL='mongodb://127.0.0.1:3101/meteor?retryWrites=false' \
 - Admin settings: `setSettingValueById` / `getSettingValueById` (`tests/e2e/utils`).
 - Unit/API: `yarn testunit` (jest + node:test; trong `apps/meteor`: `.testunit:server`, `.testapi`). Lint/format: `yarn lint`, `yarn format:check`.
 
+## Deterministic guardrails
+
+Kiểm tra tự động các lỗi hay gặp (docs REQ lệch, quên index, chạm `ee/`, thiếu test) — chạy local trước khi báo done và trên mọi PR:
+
+```sh
+yarn verify:custom                      # = node scripts/custom/verify-custom.mjs
+yarn test:verify-custom                 # unit test cho chính script (node:test, fixture tạm)
+node scripts/custom/verify-custom.mjs --base <ref> --allow-ee --skip-test-check
+```
+
+- Check a — req-docs: mọi `docs/custom/requirements/REQ-*.md` có heading `## Intent`, `## Done`, `## Boundary`, `## Verification` + dòng `- Door:`; `README.md` index khớp đúng danh sách file REQ hiện có.
+- Check b — boundary: diff (`<base>...HEAD`, default `origin/main`) không chạm `ee/` hoặc `apps/meteor/ee/`, trừ khi `--allow-ee` hoặc commit/PR body có `[allow-ee]`.
+- Check c — custom-tests: file `apps/meteor/tests/e2e/custom/*.spec.ts` mới thêm phải có ít nhất 1 `test(`/`test.describe(`; thay đổi trong `apps/meteor/server/` hoặc `packages/models/src/models/` phải kèm ít nhất 1 `*.test.ts` hoặc custom e2e spec (`--skip-test-check` để bỏ qua).
+- CI: `.github/workflows/ci-custom.yml` chạy `node scripts/custom/verify-custom.mjs` + test cho script trên `pull_request` (base `main`) và `push` (`main`), cần `fetch-depth: 0` để có `<base>...HEAD`.
+
 ## Lưu ý
 
 - Không commit `apps/meteor/.meteor/local`.

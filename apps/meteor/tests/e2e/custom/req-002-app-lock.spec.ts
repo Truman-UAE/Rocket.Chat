@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { ADMIN_CREDENTIALS } from '../config/constants';
 import { createAuxContext } from '../fixtures/createAuxContext';
 import { Users } from '../fixtures/userStates';
-import { AdminUsers } from '../page-objects';
+import { AdminUsers, HomeChannel, Login } from '../page-objects';
 import { ToastMessages } from '../page-objects/fragments';
 import { setSettingValueById } from '../utils';
 import { test, expect } from '../utils/test';
@@ -75,6 +75,11 @@ test.describe.serial('REQ-002 app lock', () => {
 
 			const backgroundColor = await dialog.evaluate((element) => window.getComputedStyle(element).backgroundColor);
 			expect(backgroundColor).toMatch(/^rgb\(/);
+
+			await page.keyboard.press('Tab');
+			await expect(dialog.getByRole('button', { name: 'Unlock' })).toBeFocused();
+			await page.keyboard.press('Tab');
+			await expect(dialog.getByLabel('App lock password', { exact: true })).toBeFocused();
 
 			const viewport = page.viewportSize();
 			const box = await dialog.boundingBox();
@@ -176,5 +181,25 @@ test.describe.serial('REQ-002 app lock', () => {
 		await expect(page.getByText('You are not authorized to view this page.')).toBeVisible();
 
 		await setSettingValueById(api, 'Custom_AppLock_Enabled', true);
+	});
+
+	test('keeps the app lock across a normal logout and login', async ({ page, api }) => {
+		await configureAppLock(page);
+
+		const poHomeChannel = new HomeChannel(page);
+		await poHomeChannel.goto();
+		await poHomeChannel.navbar.logout();
+
+		const poLogin = new Login(page);
+		await poLogin.waitForDisplay();
+		await poLogin.login(ADMIN_CREDENTIALS.username, ADMIN_CREDENTIALS.password);
+		await expect(page.getByRole('main', { name: 'Login', exact: true })).not.toBeVisible();
+
+		await page.goto('/account/app-lock');
+		await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Remove app lock' })).toBeVisible();
+
+		// Logging out invalidates the admin token the shared fixture/API context uses.
+		await api.recreateContext();
 	});
 });

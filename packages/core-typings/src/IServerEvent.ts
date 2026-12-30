@@ -43,6 +43,7 @@ export interface IAuditServerUserActor {
 export interface IAuditServerSystemActor {
 	type: 'system';
 	reason?: string;
+	ip?: string;
 }
 
 export interface IAuditServerAppActor {

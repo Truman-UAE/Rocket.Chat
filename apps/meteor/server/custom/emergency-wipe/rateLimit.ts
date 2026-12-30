@@ -69,14 +69,5 @@ export async function getEmergencyWipeLockout(ip: string, now: Date): Promise<Em
 }
 
 export async function recordEmergencyWipeFailure({ ip, useragent }: { ip: string; useragent: string }): Promise<void> {
-	await ServerEvents.insertOne({
-		t: 'emergency-wipe.failed',
-		ts: new Date(),
-		ip,
-		actor: { type: 'system', reason: 'emergency-wipe' },
-		data: [
-			{ key: 'ip', value: ip },
-			{ key: 'useragent', value: useragent },
-		],
-	});
+	await ServerEvents.createAuditServerEvent('emergency-wipe.failed', { ip, useragent }, { type: 'system', reason: 'emergency-wipe', ip });
 }

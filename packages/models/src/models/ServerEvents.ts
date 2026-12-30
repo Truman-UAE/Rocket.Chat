@@ -127,5 +127,6 @@ function toAuditServerEvent<K extends keyof IServerEvents, E extends IServerEven
 		// deprecated just to keep backward compatibility
 		ip: '0.0.0.0',
 		...(actor.type === 'user' && { ip: actor?.ip || '0.0.0.0', u: { _id: actor._id, username: actor.username } }),
+		...(actor.type === 'system' && actor.ip && { ip: actor.ip }),
 	};
 }

@@ -79,6 +79,31 @@ node scripts/custom/verify-custom.mjs --base <ref> --allow-ee --skip-test-check
 - Check c — custom-tests: file `apps/meteor/tests/e2e/custom/*.spec.ts` mới thêm phải có ít nhất 1 `test(`/`test.describe(` (kể cả `test.skip`/`test.only`/`test.describe.skip`); thay đổi trong `apps/meteor/server/` hoặc `packages/models/src/models/` phải kèm ít nhất 1 file test `*.test.ts`/`*.spec.ts` (`--skip-test-check` để bỏ qua).
 - CI: `.github/workflows/ci-custom.yml` chạy `node scripts/custom/verify-custom.mjs --base <PR base sha | commit trước trên push>` + test cho script trên `pull_request` (base `main`) và `push` (`main`), cần `fetch-depth: 0` để có `<base>...HEAD`; nếu `before` không còn reachable (rebase/force-push) thì fallback về `HEAD^`.
 
+## CI local (yarn ci:local)
+
+Chạy tuần tự các check local, in `PASS`/`FAIL`/`SKIP` từng bước, exit khác 0 nếu có `FAIL` (`--help` để xem đầy đủ):
+
+```sh
+yarn ci:local                  # fast (~vài giây): verify:custom, script tests, format, docs links, oxlint changed files
+yarn ci:local --with-build     # thêm yarn build (chậm, vài phút)
+yarn ci:local --with-e2e       # thêm custom e2e specs đã đổi vs base nếu app đang chạy
+yarn ci:local --with-e2e --all-e2e   # tất cả apps/meteor/tests/e2e/custom/*.spec.ts
+yarn ci:local --base <ref>     # đổi base cho changed-files (default origin/main)
+```
+
+- `--with-e2e` chỉ chạy khi `http://localhost:3000/api/info` trả 200; nếu app chưa chạy thì `SKIP` kèm hướng dẫn (bật app theo mục "Chạy app + e2e local" ở trên). `MONGO_URL` lấy từ env, mặc định `mongodb://127.0.0.1:3101/meteor?retryWrites=true`.
+- Thời gian đo trên máy này (2026-12-30, Node 26.15.1, `node_modules` có sẵn): `yarn ci:local` ~12–13s; `--with-build` thêm ~51s khi turbo cache ấm (cold build ~2m45s theo mục thời gian ở trên).
+
+| Phạm vi | `yarn ci:local` | GitHub Actions (`.github/workflows/ci.yml`) |
+|---|---|---|
+| Guardrails, script tests, format, docs links, oxlint changed files | Có (mặc định) | Có (`ci-custom.yml`) |
+| Build (`yarn build`) | `--with-build` | Có |
+| Custom e2e (`apps/meteor/tests/e2e/custom/*.spec.ts`) | `--with-e2e` khi app local đang chạy | Có (`ci-test-e2e`/matrix) |
+| UI matrix CE/EE (Playwright shards) | Không | Có |
+| Storybook / visual regression | Không | Có |
+| Docker fips (dhi-node) | Không | Có (skip trên fork PR) |
+| CodeQL / code scanning | Không | Có |
+
 ## Lưu ý
 
 - Không commit `apps/meteor/.meteor/local`.

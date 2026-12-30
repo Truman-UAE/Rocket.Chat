@@ -22,6 +22,7 @@
 	],
 	"scripts": {
 		"build": "turbo run build",
+		"ci:local": "node scripts/custom/ci-local.mjs",
 		"dev": "turbo run dev --env-mode=loose --parallel --filter=@rocket.chat/meteor...",
 		"docs:check-links": "node scripts/check-docs-links.mjs docs",
 		"dsv": "turbo run dsv --env-mode=loose --filter=@rocket.chat/meteor...",
@@ -33,6 +34,7 @@
 		"lint:spacing": "node scripts/spacing-scale/check.mjs",
 		"storybook": "yarn workspace @rocket.chat/meteor run storybook",
 		"test-storybook": "turbo run test-storybook",
+		"test:ci-local": "node --test scripts/custom/ci-local.test.mjs",
 		"test:verify-custom": "node --test scripts/custom/verify-custom.test.mjs",
 		"testunit": "turbo run testunit",
 		"verify:custom": "node scripts/custom/verify-custom.mjs"

@@ -18,10 +18,12 @@ retry. Requirement and decisions: [`REQ-003.md`](../custom/requirements/REQ-003.
 ## Gaps
 
 - Every attempt is recorded in `ServerEvents` before verification and a global budget rejects requests
-  with 429 before bcrypt once more than 20 `emergency-wipe.attempt` events fall in the last minute. This
-  bounds guessing regardless of IP or header spoofing, but an attacker sending more than 20 attempts/min
-  can delay a correct caller by up to 60 seconds (a short, bounded denial of service). A correct password
-  still bypasses the exponential lockout while the budget allows.
+  with 429 before bcrypt once more than 20 `emergency-wipe.attempt` events fall in the last minute; a
+  rejected attempt is removed again so it does not extend the window, and `Retry-After` comes from the
+  oldest counted attempt. This bounds guessing regardless of IP or header spoofing. A sustained stream
+  of admitted attempts can keep the budget full and deny a correct caller until a slot frees (up to a
+  60-second wait per window, repeatable). A correct password still bypasses the exponential lockout
+  while the budget allows.
 - The per-IP key comes from `requestIp`: with `HTTP_FORWARDED_COUNT=0` it uses the socket address, and
   with proxies configured it uses the trusted `X-Forwarded-For` hop (empty hops ignored) before falling
   back to `X-Real-IP`. A direct deployment that leaves `HTTP_FORWARDED_COUNT` at its default (1) still

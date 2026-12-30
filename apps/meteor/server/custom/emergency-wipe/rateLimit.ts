@@ -48,10 +48,10 @@ export async function getEmergencyWipeLockout(ip: string, now: Date): Promise<Em
 	const since = lastSuccess && lastSuccess.ts > windowStart ? lastSuccess.ts : windowStart;
 
 	const [failedAttempts, lastFailed, globalFailedAttempts, lastGlobalFailed] = await Promise.all([
-		ServerEvents.countEventsByTypeAndIpSince('emergency-wipe.failed', ip, since),
-		ServerEvents.findLastEventByTypeAndIp('emergency-wipe.failed', ip),
-		ServerEvents.countEventsByTypeSince('emergency-wipe.failed', since),
-		ServerEvents.findLastEventByType('emergency-wipe.failed'),
+		ServerEvents.countEventsByTypeAndIpSince('emergency-wipe.attempt', ip, since),
+		ServerEvents.findLastEventByTypeAndIp('emergency-wipe.attempt', ip),
+		ServerEvents.countEventsByTypeSince('emergency-wipe.attempt', since),
+		ServerEvents.findLastEventByType('emergency-wipe.attempt'),
 	]);
 
 	return mostRestrictiveLockout(
@@ -66,6 +66,10 @@ export async function getEmergencyWipeLockout(ip: string, now: Date): Promise<Em
 			now,
 		}),
 	);
+}
+
+export async function recordEmergencyWipeAttempt({ ip, useragent }: { ip: string; useragent: string }): Promise<void> {
+	await ServerEvents.createAuditServerEvent('emergency-wipe.attempt', { ip, useragent }, { type: 'system', reason: 'emergency-wipe', ip });
 }
 
 export async function recordEmergencyWipeFailure({ ip, useragent }: { ip: string; useragent: string }): Promise<void> {

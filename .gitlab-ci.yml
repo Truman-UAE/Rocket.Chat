@@ -12,7 +12,7 @@ guardrails:
   stage: guardrails
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "push"
   script:
     - git fetch origin main --depth=100 || true
     - node scripts/custom/verify-custom.mjs --base origin/main

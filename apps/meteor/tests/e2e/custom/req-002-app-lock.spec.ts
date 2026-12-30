@@ -3,8 +3,9 @@ import type { Page } from '@playwright/test';
 import { ADMIN_CREDENTIALS } from '../config/constants';
 import { createAuxContext } from '../fixtures/createAuxContext';
 import { Users } from '../fixtures/userStates';
-import { AdminUsers, HomeChannel, Login } from '../page-objects';
+import { AdminUsers, HomeChannel } from '../page-objects';
 import { ToastMessages } from '../page-objects/fragments';
+import { LoginPage } from '../page-objects/login';
 import { setSettingValueById } from '../utils';
 import { test, expect } from '../utils/test';
 
@@ -19,7 +20,8 @@ test.describe.serial('REQ-002 app lock', () => {
 	});
 
 	test.afterAll(async ({ api }) => {
-		await setSettingValueById(api, 'Custom_AppLock_Enabled', false);
+		const response = await setSettingValueById(api, 'Custom_AppLock_Enabled', false);
+		expect(response.status()).toBe(200);
 	});
 
 	const lockDialog = (page: Page) => page.getByRole('dialog', { name: 'App lock' });
@@ -78,6 +80,10 @@ test.describe.serial('REQ-002 app lock', () => {
 
 			await page.keyboard.press('Tab');
 			await expect(dialog.getByRole('button', { name: 'Unlock' })).toBeFocused();
+			await page.keyboard.press('Tab');
+			await expect(dialog.getByLabel('App lock password', { exact: true })).toBeFocused();
+
+			await dialog.getByRole('heading', { name: 'App is locked' }).click();
 			await page.keyboard.press('Tab');
 			await expect(dialog.getByLabel('App lock password', { exact: true })).toBeFocused();
 
@@ -183,23 +189,20 @@ test.describe.serial('REQ-002 app lock', () => {
 		await setSettingValueById(api, 'Custom_AppLock_Enabled', true);
 	});
 
-	test('keeps the app lock across a normal logout and login', async ({ page, api }) => {
+	test('keeps the app lock across a normal logout and login', async ({ page }) => {
 		await configureAppLock(page);
 
 		const poHomeChannel = new HomeChannel(page);
 		await poHomeChannel.goto();
 		await poHomeChannel.navbar.logout();
 
-		const poLogin = new Login(page);
-		await poLogin.waitForDisplay();
-		await poLogin.login(ADMIN_CREDENTIALS.username, ADMIN_CREDENTIALS.password);
+		// Re-seeds the admin token the shared fixture/API context uses, then logs back in.
+		const poLoginPage = new LoginPage(page);
+		await poLoginPage.loginByUserState(Users.admin);
 		await expect(page.getByRole('main', { name: 'Login', exact: true })).not.toBeVisible();
 
 		await page.goto('/account/app-lock');
 		await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Remove app lock' })).toBeVisible();
-
-		// Logging out invalidates the admin token the shared fixture/API context uses.
-		await api.recreateContext();
 	});
 });

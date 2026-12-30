@@ -271,6 +271,10 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 
 	setUrlsById(_id: string, urls: NonNullable<IMessage['urls']>): Promise<UpdateResult>;
 	getLastVisibleUserMessageSentByRoomId(rid: string, messageId?: string): Promise<IMessage | null>;
+	findExpiredByExpiresAt<T extends Document = IMessage, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
+		now: Date,
+		options?: O,
+	): FindCursor<DocumentWithProjection<T, O>>;
 
 	findOneBySlackTs(slackTs: Date): Promise<IMessage | null>;
 

@@ -1887,6 +1887,15 @@ export class RoomsRaw extends BaseRaw<IRoom> implements IRoomsModel {
 		return this.updateOne(query, update);
 	}
 
+	saveDisappearingTtlDaysById(_id: IRoom['_id'], value: number | null): Promise<UpdateResult> {
+		const query: Filter<IRoom> = { _id };
+
+		const update: UpdateFilter<IRoom> =
+			value == null ? { $unset: { 'disappearing.ttlDays': true } } : { $set: { 'disappearing.ttlDays': value } };
+
+		return this.updateOne(query, update);
+	}
+
 	saveRetentionOverrideGlobalById(_id: IRoom['_id'], value: boolean): Promise<UpdateResult> {
 		const query: Filter<IRoom> = { _id };
 

@@ -2050,6 +2050,20 @@ export class SubscriptionsRaw extends BaseRaw<ISubscription> implements ISubscri
 		return this.updateOne(query, update);
 	}
 
+	resetUnreadByRoomIds(roomIds: string[]): Promise<UpdateResult> {
+		if (!roomIds.length) {
+			return Promise.resolve({ acknowledged: true, matchedCount: 0, modifiedCount: 0, upsertedCount: 0, upsertedId: null });
+		}
+
+		return this.updateMany(
+			{ rid: { $in: roomIds } },
+			{
+				$set: { unread: 0, alert: false, userMentions: 0, groupMentions: 0 },
+				$unset: { tunread: 1, tunreadUser: 1, tunreadGroup: 1 },
+			},
+		);
+	}
+
 	findJoinedByUserId<T extends Document = ISubscription, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
 		userId: ISubscription['u']['_id'],
 		options?: O,

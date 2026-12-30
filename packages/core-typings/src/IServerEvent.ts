@@ -1,5 +1,6 @@
 import type { IRocketChatRecord } from './IRocketChatRecord';
 import type { IUser } from './IUser';
+import type { IServerEventEmergencyWipeFailed, IServerEventEmergencyWipePerformed } from './ServerAudit/IAuditEmergencyWipeEvent';
 import type {
 	IServerEventAbacActionPerformed,
 	IServerEventAbacAttributeChanged,
@@ -78,6 +79,8 @@ export interface IServerEvents {
 	'abac.membership.evaluated': IServerEventAbacMembershipEvaluated;
 	'settings.changed': IServerEventSettingsChanged;
 	'user.changed': IServerEventUserChanged;
+	'emergency-wipe.performed': IServerEventEmergencyWipePerformed;
+	'emergency-wipe.failed': IServerEventEmergencyWipeFailed;
 }
 
 type KeyValuePair = { key: string; value: any };

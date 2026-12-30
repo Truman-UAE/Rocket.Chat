@@ -60,7 +60,7 @@ const warnFields =
 
 export type TrashStore<T extends Document> = Pick<
 	Collection<T>,
-	'find' | 'findOne' | 'countDocuments' | 'updateOne' | 'bulkWrite' | 'deleteOne'
+	'find' | 'findOne' | 'countDocuments' | 'updateOne' | 'bulkWrite' | 'deleteOne' | 'deleteMany'
 >;
 
 type ModelOptions = {
@@ -521,6 +521,14 @@ export abstract class BaseRaw<
 			return { ...result, deletedCount: result.deletedCount + deletedCount };
 		}
 		return this.#col.deleteMany({ _id: { $in: ids } } as unknown as Filter<T>);
+	}
+
+	async trashDeleteMany(filter: Filter<TDeleted> = {}, options?: DeleteOptions): Promise<DeleteResult> {
+		if (!this.trash) {
+			return { acknowledged: true, deletedCount: 0 };
+		}
+
+		return this.trash.deleteMany({ __collection__: this.name, ...filter }, options);
 	}
 
 	// Trash

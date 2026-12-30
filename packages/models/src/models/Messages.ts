@@ -33,6 +33,51 @@ import type {
 import { readSecondaryPreferred } from '../database/database';
 import { BaseRaw, type TrashStore } from './BaseRaw';
 
+const messageContentConditions = [
+	{ msg: { $ne: '' } },
+	{ attachments: { $exists: true, $ne: [] } },
+	{ file: { $exists: true } },
+	{ files: { $exists: true, $ne: [] } },
+	{ fileUpload: { $exists: true } },
+	{ urls: { $exists: true, $ne: [] } },
+	{ blocks: { $exists: true, $ne: [] } },
+	{ md: { $exists: true } },
+	{ html: { $exists: true } },
+	{ tokens: { $exists: true, $ne: [] } },
+	{ translations: { $exists: true } },
+	{ content: { $exists: true } },
+	{ e2eMentions: { $exists: true } },
+	{ mentions: { $exists: true, $ne: [] } },
+	{ reactions: { $exists: true } },
+	{ actionLinks: { $exists: true, $ne: [] } },
+	{ location: { $exists: true } },
+	{ customFields: { $exists: true } },
+	{ slaData: { $exists: true } },
+	{ priorityData: { $exists: true } },
+] as Filter<IMessage>[];
+
+const messageContentUnset = {
+	attachments: 1,
+	file: 1,
+	files: 1,
+	fileUpload: 1,
+	urls: 1,
+	blocks: 1,
+	md: 1,
+	html: 1,
+	tokens: 1,
+	translations: 1,
+	content: 1,
+	e2eMentions: 1,
+	mentions: 1,
+	reactions: 1,
+	actionLinks: 1,
+	location: 1,
+	customFields: 1,
+	slaData: 1,
+	priorityData: 1,
+} as const;
+
 export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 	constructor(db: Db, trash?: TrashStore<RocketChatRecordDeleted<IMessage>>) {
 		super(db, 'message', trash);
@@ -1936,5 +1981,44 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 				$unset: { file: 1 },
 			},
 		);
+	}
+
+	async findIdsAndRidsBatchAfterId(
+		afterId: string | null,
+		limit: number,
+	): Promise<Pick<IMessage, '_id' | 'rid' | 'file' | 'files' | '_hidden'>[]> {
+		const query: Filter<IMessage> = {
+			...(afterId ? { _id: { $gt: afterId } } : {}),
+			$or: [...messageContentConditions, { _hidden: { $ne: true } }],
+		};
+
+		return this.find<Pick<IMessage, '_id' | 'rid' | 'file' | 'files' | '_hidden'>>(query, {
+			projection: { _id: 1, rid: 1, file: 1, files: 1, _hidden: 1 },
+			sort: { _id: 1 },
+			limit,
+		}).toArray();
+	}
+
+	async clearContentByIds(ids: string[]): Promise<UpdateResult> {
+		if (!ids.length) {
+			return { acknowledged: true, matchedCount: 0, modifiedCount: 0, upsertedCount: 0, upsertedId: null };
+		}
+
+		return this.updateMany(
+			{ _id: { $in: ids }, $or: messageContentConditions },
+			{
+				$set: { msg: '' },
+				$unset: messageContentUnset as UpdateFilter<IMessage>['$unset'],
+			},
+		);
+	}
+
+	findTrashFileRefs(): FindCursor<Pick<IMessage, 'file' | 'files'>> {
+		const cursor = this.trashFind({}, { projection: { file: 1, files: 1 } });
+		if (cursor) {
+			return cursor;
+		}
+
+		return this.find<Pick<IMessage, 'file' | 'files'>>({ _id: { $in: [] } }, { projection: { file: 1, files: 1 } });
 	}
 }

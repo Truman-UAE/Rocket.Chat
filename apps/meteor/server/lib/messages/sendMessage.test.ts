@@ -22,6 +22,7 @@ const notifyOnRoomChangedById = sinon.stub();
 const findOneById = sinon.stub();
 const insertOne = sinon.stub();
 const updateOne = sinon.stub();
+const findRoomById = sinon.stub();
 
 const resetStubs = () =>
 	[
@@ -35,6 +36,7 @@ const resetStubs = () =>
 		findOneById,
 		insertOne,
 		updateOne,
+		findRoomById,
 	].forEach((stub) => stub.reset());
 
 const user = createFakeUser();
@@ -83,6 +85,7 @@ describe('sendMessage', () => {
 		mock.module('../media/file-upload', { exports: { FileUpload: { getPath: () => '/file-upload/' } } });
 		mock.module('../notifyListener', { exports: { notifyOnRoomChangedById } });
 		mockModel('Messages', { findOneById, insertOne, updateOne });
+		mockModel('Rooms', { findOneById: findRoomById });
 
 		({ sendMessage } = await import('./sendMessage'));
 	});
@@ -248,6 +251,17 @@ describe('sendMessage', () => {
 		await sendMessage(user, { msg: 'hello' }, roomWithTtl);
 
 		expect(writes.insertOne[0][0]).to.not.have.property('expiresAt');
+	});
+
+	it('should read the room TTL when callers pass only a room id', async () => {
+		getSetting.withArgs('Custom_DisappearingMessages_Enabled').returns(true);
+		findRoomById.resolves({ _id: room._id, disappearing: { ttlDays: 2 } });
+		const ts = new Date('2026-01-01T00:00:00.000Z');
+
+		await sendMessage(user, { msg: 'hello', ts }, { _id: room._id });
+
+		expect(writes.insertOne[0][0].expiresAt).to.deep.equal(new Date('2026-01-03T00:00:00.000Z'));
+		sinon.assert.calledWithExactly(findRoomById, room._id, { projection: { disappearing: 1 } });
 	});
 
 	it('should save the message as unread when read receipts are enabled', async () => {

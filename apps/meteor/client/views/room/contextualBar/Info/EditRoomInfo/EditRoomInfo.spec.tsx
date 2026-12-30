@@ -47,6 +47,8 @@ const buildAppRoot = (saveFn: jest.Mock, room: IRoomWithRetentionPolicy) =>
 			Select_messages_to_hide: 'Select messages to hide',
 			Discussion_private_hint: 'Private discussion hint',
 			Discussion_public_hint: 'Public discussion hint',
+			Disappearing_messages: 'Disappearing messages',
+			Disappearing_messages_1_day: '1 day',
 		})
 		.withRoom(room)
 		.build();
@@ -174,6 +176,42 @@ it('should NOT send systemMessages when something else changed', async () => {
 	await waitFor(() => expect(saveFn).toHaveBeenCalled());
 
 	expect(saveFn.mock.calls[0][0]).not.toHaveProperty('systemMessages');
+});
+
+it('should send disappearingTtlDays only when the field changes', async () => {
+	const unchangedSaveFn = jest.fn((_data: Record<string, unknown>) => ({ rid: 'room-id', success: true }));
+	const room = createRoom();
+
+	const { unmount } = render(<EditRoomInfo room={room} onClickClose={noop} onClickBack={noop} />, {
+		wrapper: buildAppRoot(unchangedSaveFn, room),
+	});
+	await userEvent.type(await screen.findByRole('textbox', { name: 'Topic' }), 'new topic');
+	await clickSave();
+	await waitFor(() => expect(unchangedSaveFn).toHaveBeenCalled());
+	expect(unchangedSaveFn.mock.calls[0][0]).not.toHaveProperty('disappearingTtlDays');
+	unmount();
+
+	const changedSaveFn = jest.fn((_data: Record<string, unknown>) => ({ rid: 'room-id', success: true }));
+	render(<EditRoomInfo room={room} onClickClose={noop} onClickBack={noop} />, { wrapper: buildAppRoot(changedSaveFn, room) });
+
+	const trigger = await screen.findByRole('combobox', { name: 'Disappearing messages' });
+	await userEvent.click(trigger);
+	const listboxes = await screen.findAllByRole('listbox', { hidden: true });
+	const listbox = listboxes.find((el) => within(el).queryAllByRole('option', { hidden: true }).length > 0);
+	if (!listbox) {
+		throw new Error('Could not find disappearing messages listbox');
+	}
+	const option = within(listbox)
+		.getAllByRole('option', { hidden: true })
+		.find((element) => within(element).queryByText('1 day'));
+	if (!option) {
+		throw new Error('Could not find the 1 day option');
+	}
+	await userEvent.click(option);
+
+	await clickSave();
+	await waitFor(() => expect(changedSaveFn).toHaveBeenCalled());
+	expect(changedSaveFn.mock.calls[0][0]).toEqual(expect.objectContaining({ disappearingTtlDays: 1 }));
 });
 
 it('should explain discussion access for both states of the Private toggle', async () => {

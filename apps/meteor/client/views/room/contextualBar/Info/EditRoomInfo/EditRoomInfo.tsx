@@ -186,7 +186,7 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 					}),
 					retentionEnabled,
 					retentionOverrideGlobal,
-					...(showDisappearingMessages && { disappearingTtlDays: Number(disappearingTtlDays) || null }),
+					...(showDisappearingMessages && dirtyFields.disappearingTtlDays && { disappearingTtlDays: Number(disappearingTtlDays) || null }),
 					...(retentionEnabled &&
 						retentionOverrideGlobal && {
 							retentionMaxAge,

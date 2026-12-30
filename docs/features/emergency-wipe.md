@@ -15,13 +15,20 @@ and safe to retry. Requirement and decisions: [`REQ-003.md`](../custom/requireme
 
 ## Gaps
 
-- Lockout check and failure recording are not atomic: a concurrent burst of wrong passwords can pass
-  the threshold in one window (mitigated by the 10/min route limiter and bcrypt cost).
+- Lockout check and failure recording are not atomic: a concurrent burst of wrong passwords (especially
+  across rotated `X-Real-IP` values) can pass the threshold in one window (mitigated by the 10/min route
+  limiter, bcrypt cost, and the workspace-wide cap once failures are recorded).
 - The per-IP key comes from `requestIp`, which trusts `X-Real-IP`/`X-Forwarded-For` per
   `HTTP_FORWARDED_COUNT` (default 1); a direct deployment without a trusted proxy can rotate the header.
-  The workspace-wide failure cap bounds guessing but lets an attacker temporarily lock the screen (DoS).
+  The workspace-wide failure cap bounds guessing but lets an attacker temporarily lock the screen (DoS),
+  including callers with the correct password.
+- The message cursor walks `_id` (a random id, not insertion order), so a message inserted during a wipe
+  can be missed and remain visible after room counters were reset.
 - Wipe is synchronous inside the HTTP request; very large workspaces can exceed client/HTTP timeouts.
-  There is no cross-collection transaction; notifications are best-effort, and a crash between batches
-  can drop broadcasts even though room counters are reset idempotently before hiding.
+  There is no cross-collection transaction; notifications are best-effort, and a crash between hiding and
+  notifications can drop broadcasts even though room counters are reset idempotently before hiding.
+- The emergency screen maps 401/429 by matching the server's English error text because
+  `API.v1.unauthorized`/`tooManyRequests` carry no `errorType`.
 - Hidden message metadata remains in the database and can affect message-based analytics; `lm` is kept.
-- Password length limits (8–256) are duplicated in the request schema and the admin form.
+- Password length limits (8–256) are duplicated in the request schema and the admin form; the e2e spec
+  expects an unset password and needs a fresh DB (or cleared `Custom_EmergencyWipe_PasswordHash`) to rerun.

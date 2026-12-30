@@ -1,4 +1,4 @@
-import type { IRoomWithRetentionPolicy, RoomType, MessageTypesValues } from '@rocket.chat/core-typings';
+import type { IRoomWithRetentionPolicy, RoomType, MessageTypesValues, DisappearingMessageTtlDays } from '@rocket.chat/core-typings';
 import { usePermission } from '@rocket.chat/ui-contexts';
 import { useMemo } from 'react';
 
@@ -25,7 +25,7 @@ export type EditRoomInfoFormData = {
 	retentionExcludePinned: boolean;
 	retentionFilesOnly: boolean;
 	retentionIgnoreThreads: boolean;
-	disappearingTtlDays: string;
+	disappearingTtlDays: '0' | `${DisappearingMessageTtlDays}`;
 	showChannels: boolean;
 	showDiscussions: boolean;
 	joinCode: string;
@@ -67,7 +67,7 @@ export const useEditRoomInitialValues = (room: IRoomWithRetentionPolicy): Partia
 			systemMessages: Array.isArray(sysMes) ? sysMes : [],
 			hideSysMes: Array.isArray(sysMes) ? !!sysMes?.length : !!sysMes,
 			encrypted,
-			disappearingTtlDays: String(disappearing?.ttlDays ?? 0),
+			disappearingTtlDays: String(disappearing?.ttlDays ?? 0) as '0' | `${DisappearingMessageTtlDays}`,
 			...(canEditRoomRetentionPolicy &&
 				retentionPolicy?.enabled && {
 					retentionEnabled: retention?.enabled ?? retentionPolicy.isActive,

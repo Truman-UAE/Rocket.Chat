@@ -1,6 +1,6 @@
 /* oxlint-disable complexity */
 import type { IRoomWithRetentionPolicy } from '@rocket.chat/core-typings';
-import { isPrivateRoom, isPublicRoom, isRoomFederated } from '@rocket.chat/core-typings';
+import { DISAPPEARING_MESSAGE_TTL_DAYS, isPrivateRoom, isPublicRoom, isRoomFederated } from '@rocket.chat/core-typings';
 import type { SelectOption } from '@rocket.chat/fuselage';
 import {
 	FieldError,
@@ -113,13 +113,20 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 	const disappearingOptions = useMemo<SelectOption[]>(
 		() => [
 			['0', t('Off')],
-			['1', t('Disappearing_messages_1_day')],
-			['3', t('Disappearing_messages_3_days')],
-			['7', t('Disappearing_messages_1_week')],
-			['14', t('Disappearing_messages_2_weeks')],
-			['30', t('Disappearing_messages_1_month')],
-			['180', t('Disappearing_messages_6_months')],
-			['365', t('Disappearing_messages_1_year')],
+			...DISAPPEARING_MESSAGE_TTL_DAYS.map((days): SelectOption => [
+				String(days),
+				t(
+					{
+						1: 'Disappearing_messages_1_day',
+						3: 'Disappearing_messages_3_days',
+						7: 'Disappearing_messages_1_week',
+						14: 'Disappearing_messages_2_weeks',
+						30: 'Disappearing_messages_1_month',
+						180: 'Disappearing_messages_6_months',
+						365: 'Disappearing_messages_1_year',
+					}[days],
+				),
+			]),
 		],
 		[t],
 	);

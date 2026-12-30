@@ -486,6 +486,8 @@ export type IRoomAdminWithAbacRedaction = IRoomAdmin & IRoomAbacRedaction;
 
 export const DISAPPEARING_MESSAGE_TTL_DAYS = [1, 3, 7, 14, 30, 180, 365] as const;
 
+export type DisappearingMessageTtlDays = (typeof DISAPPEARING_MESSAGE_TTL_DAYS)[number];
+
 export interface IRoomWithRetentionPolicy extends IRoom {
 	retention: {
 		enabled?: boolean;

@@ -1404,6 +1404,10 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 
 	// REMOVE
 
+	override removeByIds(ids: Array<IMessage['_id']>): Promise<DeleteResult> {
+		return this.deleteMany({ _id: { $in: ids } }, { bulkTrash: true });
+	}
+
 	removeByRoomIds(rids: string[]): Promise<DeleteResult> {
 		return this.deleteMany({ rid: { $in: rids } }, { bulkTrash: true });
 	}

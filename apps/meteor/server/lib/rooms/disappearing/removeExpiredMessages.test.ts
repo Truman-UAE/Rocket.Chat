@@ -66,7 +66,7 @@ describe('removeExpiredMessages', () => {
 		expect(removed).to.equal(3);
 		expect(modelsMock.Messages.findExpiredByExpiresAt.firstCall.args).to.deep.equal([
 			now,
-			{ projection: { _id: 1, rid: 1 }, limit: 1000, sort: { expiresAt: 1 } },
+			{ projection: { _id: 1, rid: 1, _hidden: 1, t: 1, editedAt: 1, editedBy: 1 }, limit: 1000, sort: { expiresAt: 1 } },
 		]);
 		expect(modelsMock.Messages.removeByIds.getCalls().map((call) => call.args[0])).to.deep.equal([['m1', 'm2'], ['m3']]);
 		expect(broadcastMock.getCalls().map((call) => [call.args[1], call.args[2].ids])).to.deep.equal([
@@ -105,6 +105,23 @@ describe('removeExpiredMessages', () => {
 			['r2', -1],
 		]);
 		expect(notifyOnRoomChangedByIdMock.getCalls().map((call) => call.args[0])).to.deep.equal(['r1', 'r2']);
+	});
+
+	it('decrements room msgs only for messages counted by the room counter', async () => {
+		const now = new Date('2026-01-01T00:00:00.000Z');
+		modelsMock.Messages.findExpiredByExpiresAt.returns(
+			cursorOf([
+				{ _id: 'm1', rid: 'r1', _hidden: true },
+				{ _id: 'm2', rid: 'r1', t: 'rm', editedAt: new Date(), editedBy: { _id: 'u1' } },
+				{ _id: 'm3', rid: 'r1' },
+			]),
+		);
+
+		expect(await removeExpiredMessages(now)).to.equal(3);
+
+		expect(modelsMock.Messages.removeByIds.calledOnceWithExactly(['m1', 'm2', 'm3'])).to.be.true;
+		expect(broadcastMock.calledOnceWith('notify.deleteMessageBulk', 'r1', sinon.match({ ids: ['m1', 'm2', 'm3'] }))).to.be.true;
+		expect(modelsMock.Rooms.resetLastMessageById.calledOnceWithExactly('r1', null, -1)).to.be.true;
 	});
 
 	it('does nothing when no message has expired', async () => {

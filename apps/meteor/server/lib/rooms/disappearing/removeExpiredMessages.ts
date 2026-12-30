@@ -9,7 +9,7 @@ const BATCH_SIZE = 1000;
 
 async function removeExpiredBatch(now: Date): Promise<number> {
 	const messages = await Messages.findExpiredByExpiresAt(now, {
-		projection: { _id: 1, rid: 1 },
+		projection: { _id: 1, rid: 1, _hidden: 1, t: 1, editedAt: 1, editedBy: 1 },
 		limit: BATCH_SIZE,
 		sort: { expiresAt: 1 },
 	}).toArray();
@@ -18,15 +18,18 @@ async function removeExpiredBatch(now: Date): Promise<number> {
 		return 0;
 	}
 
-	const idsByRid = new Map<string, string[]>();
-	for (const { _id, rid } of messages) {
-		const ids = idsByRid.get(rid) ?? [];
-		ids.push(_id);
-		idsByRid.set(rid, ids);
+	const rooms = new Map<string, { ids: string[]; counted: number }>();
+	for (const message of messages) {
+		const entry = rooms.get(message.rid) ?? { ids: [], counted: 0 };
+		entry.ids.push(message._id);
+		if (message._hidden !== true && !('editedAt' in message && 'editedBy' in message && message.t === 'rm')) {
+			entry.counted += 1;
+		}
+		rooms.set(message.rid, entry);
 	}
 
 	let removed = 0;
-	for (const [rid, ids] of idsByRid) {
+	for (const [rid, { ids, counted }] of rooms) {
 		let deletedCount: number;
 		try {
 			const result = await Messages.removeByIds(ids);
@@ -59,8 +62,10 @@ async function removeExpiredBatch(now: Date): Promise<number> {
 		}
 
 		try {
-			const lastMessage = await Messages.getLastVisibleUserMessageSentByRoomId(rid);
-			await Rooms.resetLastMessageById(rid, lastMessage, -deletedCount);
+			if (counted > 0) {
+				const lastMessage = await Messages.getLastVisibleUserMessageSentByRoomId(rid);
+				await Rooms.resetLastMessageById(rid, lastMessage, -counted);
+			}
 		} catch (err) {
 			logger.error({ msg: 'Failed to update room metadata after removing expired messages', rid, err });
 		} finally {

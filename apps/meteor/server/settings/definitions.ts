@@ -5,6 +5,7 @@ import { createAppLockSettings } from './app-lock';
 import { createAssetsSettings } from './assets';
 import { createBotsSettings } from './bots';
 import { createCasSettings } from './cas';
+import { createEmergencyWipeSettings } from './custom-emergency-wipe';
 import { createEmojiSettings } from './custom-emoji';
 import { createSoundsSettings } from './custom-sounds';
 import { createDiscussionsSettings } from './discussions';
@@ -43,6 +44,7 @@ await Promise.all([
 	createBotsSettings(),
 	createCasSettings(),
 	createEmojiSettings(),
+	createEmergencyWipeSettings(),
 	createSoundsSettings(),
 	createDiscussionsSettings(),
 	createEmailSettings(),

@@ -1,0 +1,90 @@
+import { after, before, beforeEach, describe, it, mock } from 'node:test';
+
+import { mockModel } from '@rocket.chat/models/testing';
+import { expect } from 'chai';
+import sinon from 'sinon';
+
+const modelsMock = {
+	Messages: {
+		findExpiredByExpiresAt: sinon.stub(),
+		removeByIds: sinon.stub(),
+		getLastVisibleUserMessageSentByRoomId: sinon.stub(),
+	},
+	Rooms: { resetLastMessageById: sinon.stub() },
+	ReadReceipts: { removeByMessageIds: sinon.stub() },
+	ReadReceiptsArchive: { removeByMessageIds: sinon.stub() },
+};
+
+const broadcastMock = sinon.stub();
+const notifyOnRoomChangedByIdMock = sinon.stub();
+
+const cursorOf = (docs: unknown[]) => ({ toArray: async () => docs });
+
+let removeExpiredMessages: typeof import('./removeExpiredMessages').removeExpiredMessages;
+
+describe('removeExpiredMessages', () => {
+	before(async () => {
+		mock.module('@rocket.chat/core-services', { exports: { api: { broadcast: broadcastMock } } });
+		mock.module('../../notifyListener', { exports: { notifyOnRoomChangedById: notifyOnRoomChangedByIdMock } });
+		mockModel('Messages', modelsMock.Messages);
+		mockModel('Rooms', modelsMock.Rooms);
+		mockModel('ReadReceipts', modelsMock.ReadReceipts);
+		mockModel('ReadReceiptsArchive', modelsMock.ReadReceiptsArchive);
+
+		({ removeExpiredMessages } = await import('./removeExpiredMessages'));
+	});
+
+	after(() => mock.restoreAll());
+
+	beforeEach(() => {
+		[
+			...Object.values(modelsMock.Messages),
+			...Object.values(modelsMock.Rooms),
+			...Object.values(modelsMock.ReadReceipts),
+			...Object.values(modelsMock.ReadReceiptsArchive),
+			broadcastMock,
+			notifyOnRoomChangedByIdMock,
+		].forEach((stub) => stub.reset());
+
+		modelsMock.Messages.findExpiredByExpiresAt.returns(cursorOf([]));
+		modelsMock.Messages.removeByIds.callsFake(async (ids: string[]) => ({ acknowledged: true, deletedCount: ids.length }));
+		modelsMock.Messages.getLastVisibleUserMessageSentByRoomId.resolves(null);
+	});
+
+	it('deletes expired messages per room, broadcasts ids and updates room bookkeeping', async () => {
+		const now = new Date('2026-01-01T00:00:00.000Z');
+		modelsMock.Messages.findExpiredByExpiresAt.returns(
+			cursorOf([
+				{ _id: 'm1', rid: 'r1' },
+				{ _id: 'm2', rid: 'r1' },
+				{ _id: 'm3', rid: 'r2' },
+			]),
+		);
+
+		const removed = await removeExpiredMessages(now);
+
+		expect(removed).to.equal(3);
+		expect(modelsMock.Messages.findExpiredByExpiresAt.firstCall.args).to.deep.equal([
+			now,
+			{ projection: { _id: 1, rid: 1 }, limit: 1000, sort: { expiresAt: 1 } },
+		]);
+		expect(modelsMock.Messages.removeByIds.getCalls().map((call) => call.args[0])).to.deep.equal([['m1', 'm2'], ['m3']]);
+		expect(broadcastMock.getCalls().map((call) => [call.args[1], call.args[2].ids])).to.deep.equal([
+			['r1', ['m1', 'm2']],
+			['r2', ['m3']],
+		]);
+		expect(modelsMock.ReadReceipts.removeByMessageIds.getCalls().map((call) => call.args[0])).to.deep.equal([['m1', 'm2'], ['m3']]);
+		expect(modelsMock.ReadReceiptsArchive.removeByMessageIds.getCalls().map((call) => call.args[0])).to.deep.equal([['m1', 'm2'], ['m3']]);
+		expect(modelsMock.Rooms.resetLastMessageById.getCalls().map((call) => [call.args[0], call.args[2]])).to.deep.equal([
+			['r1', -2],
+			['r2', -1],
+		]);
+		expect(notifyOnRoomChangedByIdMock.getCalls().map((call) => call.args[0])).to.deep.equal(['r1', 'r2']);
+	});
+
+	it('does nothing when no message has expired', async () => {
+		expect(await removeExpiredMessages()).to.equal(0);
+		expect(modelsMock.Messages.removeByIds.called).to.be.false;
+		expect(broadcastMock.called).to.be.false;
+	});
+});

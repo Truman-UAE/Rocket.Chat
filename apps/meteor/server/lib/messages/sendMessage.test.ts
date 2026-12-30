@@ -223,6 +223,33 @@ describe('sendMessage', () => {
 		});
 	});
 
+	it('should set expiresAt from the room TTL when disappearing messages are enabled', async () => {
+		getSetting.withArgs('Custom_DisappearingMessages_Enabled').returns(true);
+		const ts = new Date('2026-01-01T00:00:00.000Z');
+		const roomWithTtl = { ...room, disappearing: { ttlDays: 3 } };
+
+		await sendMessage(user, { msg: 'hello', ts }, roomWithTtl);
+
+		expect(writes.insertOne[0][0].expiresAt).to.deep.equal(new Date('2026-01-04T00:00:00.000Z'));
+	});
+
+	it('should not set expiresAt when the room has no TTL', async () => {
+		getSetting.withArgs('Custom_DisappearingMessages_Enabled').returns(true);
+
+		await sendMessage(user, { msg: 'hello' }, room);
+
+		expect(writes.insertOne[0][0]).to.not.have.property('expiresAt');
+	});
+
+	it('should not set expiresAt when disappearing messages are disabled', async () => {
+		getSetting.withArgs('Custom_DisappearingMessages_Enabled').returns(false);
+		const roomWithTtl = { ...room, disappearing: { ttlDays: 1 } };
+
+		await sendMessage(user, { msg: 'hello' }, roomWithTtl);
+
+		expect(writes.insertOne[0][0]).to.not.have.property('expiresAt');
+	});
+
 	it('should save the message as unread when read receipts are enabled', async () => {
 		getSetting.withArgs('Message_Read_Receipt_Enabled').returns(true);
 

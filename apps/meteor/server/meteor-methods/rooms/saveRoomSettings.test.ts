@@ -79,6 +79,7 @@ const roomWrites = {
 	saveRetentionFilesOnlyById: sandbox.stub(),
 	saveRetentionIgnoreThreadsById: sandbox.stub(),
 	saveRetentionOverrideGlobalById: sandbox.stub(),
+	saveDisappearingTtlDaysById: sandbox.stub(),
 	saveFavoriteById: sandbox.stub(),
 };
 
@@ -195,6 +196,12 @@ describe('saveRoomSettings', () => {
 	});
 
 	describe('saving', () => {
+		it('should save the disappearing messages TTL with only edit-room permission', async () => {
+			await saveRoomSettings(userId, rid, { disappearingTtlDays: 7 });
+
+			expect(roomWrites.saveDisappearingTtlDaysById.calledOnceWith(rid, 7)).to.be.true;
+		});
+
 		it('should accept one setting by name, post a system message and tell clients the room changed', async () => {
 			expect(await saveRoomSettings(userId, rid, 'roomTopic', 'new')).to.deep.equal({ result: true, rid });
 

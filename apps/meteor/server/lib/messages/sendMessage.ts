@@ -241,6 +241,13 @@ export const sendMessage = async function (user: any, message: any, room: any, o
 		return;
 	}
 
+	if (settings.get<boolean>('Custom_DisappearingMessages_Enabled') !== false) {
+		const ttlDays = Number(room?.disappearing?.ttlDays);
+		if (Number.isFinite(ttlDays) && ttlDays > 0) {
+			message.expiresAt = new Date(new Date(message.ts).getTime() + ttlDays * 24 * 60 * 60 * 1000);
+		}
+	}
+
 	if (message._id && upsert) {
 		const { _id } = message;
 		delete message._id;

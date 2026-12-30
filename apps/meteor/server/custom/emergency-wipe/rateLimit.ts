@@ -76,8 +76,28 @@ export async function hasEmergencyWipeVerificationBudget(now: Date): Promise<boo
 	return attempts <= EMERGENCY_WIPE_MAX_VERIFICATIONS_PER_WINDOW;
 }
 
-export async function recordEmergencyWipeAttempt({ ip, useragent }: { ip: string; useragent: string }): Promise<void> {
-	await ServerEvents.createAuditServerEvent('emergency-wipe.attempt', { ip, useragent }, { type: 'system', reason: 'emergency-wipe', ip });
+export async function getEmergencyWipeVerificationRetryAfter(now: Date): Promise<number> {
+	const windowStart = new Date(now.getTime() - EMERGENCY_WIPE_VERIFICATION_WINDOW_MS);
+	const oldestAttempt = await ServerEvents.findOldestEventByTypeSince('emergency-wipe.attempt', windowStart);
+	if (!oldestAttempt) {
+		return 1;
+	}
+
+	const remainingMs = oldestAttempt.ts.getTime() + EMERGENCY_WIPE_VERIFICATION_WINDOW_MS - now.getTime();
+	return Math.max(1, Math.ceil(remainingMs / 1000));
+}
+
+export async function recordEmergencyWipeAttempt({ ip, useragent }: { ip: string; useragent: string }): Promise<string> {
+	const result = await ServerEvents.createAuditServerEvent(
+		'emergency-wipe.attempt',
+		{ ip, useragent },
+		{ type: 'system', reason: 'emergency-wipe', ip },
+	);
+	return result.insertedId;
+}
+
+export async function discardEmergencyWipeAttempt(attemptId: string): Promise<void> {
+	await ServerEvents.removeById(attemptId);
 }
 
 export async function recordEmergencyWipeFailure({ ip, useragent }: { ip: string; useragent: string }): Promise<void> {

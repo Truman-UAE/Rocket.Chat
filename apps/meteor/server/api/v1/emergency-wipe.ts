@@ -16,8 +16,9 @@ import type { EmergencyWipeLastRun, EmergencyWipeResult } from '@rocket.chat/res
 import { EMERGENCY_WIPE_ENABLED_SETTING, EMERGENCY_WIPE_PASSWORD_HASH_SETTING } from '../../custom/emergency-wipe/constants';
 import { hashEmergencyWipePassword, verifyEmergencyWipePassword } from '../../custom/emergency-wipe/password';
 import {
-	EMERGENCY_WIPE_VERIFICATION_WINDOW_MS,
+	discardEmergencyWipeAttempt,
 	getEmergencyWipeLockout,
+	getEmergencyWipeVerificationRetryAfter,
 	hasEmergencyWipeVerificationBudget,
 	recordEmergencyWipeAttempt,
 	recordEmergencyWipeFailure,
@@ -228,9 +229,11 @@ Repeated calls are idempotent. Wrong passwords are rate limited and backed off p
 		const useragent = this.request.headers.get('user-agent') ?? '';
 
 		// Record the attempt before verifying so concurrent requests count toward the lockout and budget.
-		await recordEmergencyWipeAttempt({ ip, useragent });
-		if (!(await hasEmergencyWipeVerificationBudget(new Date()))) {
-			const retryAfterSeconds = Math.ceil(EMERGENCY_WIPE_VERIFICATION_WINDOW_MS / 1000);
+		const attemptId = await recordEmergencyWipeAttempt({ ip, useragent });
+		const now = new Date();
+		if (!(await hasEmergencyWipeVerificationBudget(now))) {
+			await discardEmergencyWipeAttempt(attemptId);
+			const retryAfterSeconds = await getEmergencyWipeVerificationRetryAfter(now);
 			this.response.headers.set('Retry-After', String(retryAfterSeconds));
 			throw new ClientSafeError('error-too-many-requests', `Too many requests. Try again in ${retryAfterSeconds} seconds.`);
 		}

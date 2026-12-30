@@ -25,22 +25,13 @@ const collectFileIds = (message: Pick<IMessage, 'file' | 'files'>): string[] => 
 	return [...fileIds];
 };
 
-async function deleteUploadFile(fileId: string, deletedFileIds: Set<string>): Promise<number> {
-	if (deletedFileIds.has(fileId)) {
-		return 0;
-	}
-
+async function deleteUploadFile(fileId: string): Promise<number> {
 	const derivedFiles = await Uploads.findAllByOriginalFileId(fileId, { projection: { _id: 1 } }).toArray();
 	const idsToDelete = [fileId, ...derivedFiles.map(({ _id }) => _id)];
 	const uploadsStore = FileUpload.getStore('Uploads');
 	let deletedFiles = 0;
 
 	for (const id of idsToDelete) {
-		if (deletedFileIds.has(id)) {
-			continue;
-		}
-
-		deletedFileIds.add(id);
 		const existing = await Uploads.findOneById(id);
 		if (!existing) {
 			continue;
@@ -57,19 +48,18 @@ async function deleteUploadFile(fileId: string, deletedFileIds: Set<string>): Pr
 	return deletedFiles;
 }
 
+const deleteUploadFiles = async (fileIds: Iterable<string>): Promise<number> => {
+	const uniqueIds = [...new Set(fileIds)];
+	const deleted = await Promise.all(uniqueIds.map(deleteUploadFile));
+	return deleted.reduce((total, count) => total + count, 0);
+};
+
 export async function wipeWorkspaceMessages({
 	batchSize = WIPE_MESSAGE_BATCH_SIZE,
 }: { batchSize?: number } = {}): Promise<EmergencyWipeResult> {
-	const deletedFileIds = new Set<string>();
 	const affectedRooms = new Set<string>();
 	let clearedMessages = 0;
 	let deletedFiles = 0;
-
-	const deleteMessageFiles = async (message: Pick<IMessage, 'file' | 'files'>): Promise<void> => {
-		for (const fileId of collectFileIds(message)) {
-			deletedFiles += await deleteUploadFile(fileId, deletedFileIds);
-		}
-	};
 
 	let afterId: string | null = null;
 	while (true) {
@@ -80,9 +70,7 @@ export async function wipeWorkspaceMessages({
 
 		afterId = batch[batch.length - 1]._id;
 
-		for (const message of batch) {
-			await deleteMessageFiles(message);
-		}
+		deletedFiles += await deleteUploadFiles(batch.flatMap(collectFileIds));
 
 		const ids = batch.map(({ _id }) => _id);
 		const idsByRoom = new Map<string, string[]>();
@@ -122,9 +110,13 @@ export async function wipeWorkspaceMessages({
 
 	const trashFiles = Messages.findTrashFileRefs();
 	if (trashFiles) {
+		const trashFileIds = new Set<string>();
 		for await (const trashMessage of trashFiles) {
-			await deleteMessageFiles(trashMessage);
+			for (const fileId of collectFileIds(trashMessage)) {
+				trashFileIds.add(fileId);
+			}
 		}
+		deletedFiles += await deleteUploadFiles(trashFileIds);
 	}
 
 	const trashResult = await Messages.trashDeleteMany();

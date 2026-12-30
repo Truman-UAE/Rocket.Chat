@@ -217,6 +217,18 @@ describe('saveRoomSettings', () => {
 			expect(roomWrites.saveDisappearingById.called).to.be.false;
 		});
 
+		it('should schedule a legacy room that has a TTL but no clear time', async () => {
+			const before = Date.now();
+			givenRoom({ disappearing: { ttlDays: 7 } });
+
+			await saveRoomSettings(userId, rid, { disappearingTtlDays: 7 });
+
+			expect(roomWrites.saveDisappearingById.calledOnce).to.be.true;
+			const [, disappearing] = roomWrites.saveDisappearingById.firstCall.args;
+			expect(disappearing.ttlDays).to.equal(7);
+			expect(disappearing.nextClearAt.getTime()).to.be.within(before + 7 * 86400000, Date.now() + 7 * 86400000);
+		});
+
 		it('should reset the disappearing clear time from now when the TTL changes', async () => {
 			const before = Date.now();
 			givenRoom({ disappearing: { ttlDays: 1, nextClearAt: new Date('2026-01-02T00:00:00.000Z') } });

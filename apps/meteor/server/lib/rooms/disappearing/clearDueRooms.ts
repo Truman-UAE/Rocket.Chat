@@ -18,15 +18,18 @@ export function nextClearAtAfter(previous: Date, ttlDays: number, now: Date): Da
 }
 
 async function clearRoomMessages(rid: IRoom['_id'], now: Date): Promise<number> {
-	const deletedMessages: IMessage[] = [];
-	const { deletedCount } = await Messages.removeByRoomId(rid, (message) => deletedMessages.push(message));
+	const ids: IMessage['_id'][] = [];
+	let counted = 0;
+	const { deletedCount } = await Messages.removeByRoomId(rid, (message) => {
+		ids.push(message._id);
+		if (countsTowardsMsgs(message)) {
+			counted += 1;
+		}
+	});
 
 	if (!deletedCount) {
 		return 0;
 	}
-
-	const ids = deletedMessages.map(({ _id }) => _id);
-	const counted = deletedMessages.filter(countsTowardsMsgs).length;
 
 	void api.broadcast('notify.deleteMessageBulk', rid, {
 		rid,

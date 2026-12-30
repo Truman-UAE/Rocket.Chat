@@ -364,7 +364,7 @@ const settingSavers: RoomSettingsSavers = {
 	},
 	async disappearingTtlDays({ value, rid, room }) {
 		const currentTtlDays = room.disappearing?.ttlDays ?? null;
-		if (value === currentTtlDays) {
+		if (value === currentTtlDays && (value == null || room.disappearing?.nextClearAt)) {
 			return;
 		}
 

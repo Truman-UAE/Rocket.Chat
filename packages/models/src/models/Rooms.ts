@@ -122,6 +122,10 @@ export class RoomsRaw extends BaseRaw<IRoom> implements IRoomsModel {
 				key: { teamMain: 1 },
 				sparse: true,
 			},
+			{
+				key: { 'disappearing.nextClearAt': 1 },
+				sparse: true,
+			},
 		];
 	}
 

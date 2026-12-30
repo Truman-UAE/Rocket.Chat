@@ -11,12 +11,14 @@ is deleted at each clear point, then the next clear point is scheduled one TTL l
   Off. The setting is changed through `rooms.saveRoomSettings` with `disappearingTtlDays`,
   guarded by `edit-room`.
 - Enabling a TTL or changing it to another value sets `nextClearAt = now + ttlDays`; saving the
-  same value keeps the existing `nextClearAt`. Turning the TTL off unsets `disappearing`, so
-  remaining messages stay and no further clear is scheduled.
+  same value keeps the existing `nextClearAt`, or schedules one if a legacy room has none.
+  Turning the TTL off unsets `disappearing`, so remaining messages stay and no further clear is
+  scheduled.
 - Messages carry no per-message expiry; a message lives until the room's next clear point.
   This applies to messages sent before the TTL was enabled as well as messages sent after it.
 - A worker runs every 60 seconds (2 seconds under `TEST_MODE=true`, overridable with
-  `DISAPPEARING_MESSAGES_INTERVAL_MS`) and finds rooms with `disappearing.nextClearAt <= now`.
+  `DISAPPEARING_MESSAGES_INTERVAL_MS`) and finds rooms with `disappearing.nextClearAt <= now`
+  through a sparse index on `disappearing.nextClearAt`.
   For each due room it deletes every message through the model, so messages enter the 30-day
   trash, it broadcasts `notify.deleteMessageBulk`, clears read receipts, and resets the room's
   last message and message count. It then advances `nextClearAt` by whole TTL intervals until
@@ -33,9 +35,13 @@ the worker from running. While `false`, rooms keep their stored TTL and `nextCle
 ## Gaps
 
 - Rooms saved before the room-clear behaviour that carry `disappearing.ttlDays` without
-  `disappearing.nextClearAt` are not cleared until their TTL is saved again; no migration
-  backfills the clear point. Any legacy `expiresAt` values already stored on messages are
-  ignored; those messages are deleted at the room's next clear.
+  `disappearing.nextClearAt` are not cleared until their TTL is saved again (changing it in the
+  UI, or calling `rooms.saveRoomSettings` with the same value); no migration backfills the
+  clear point. Any legacy `expiresAt` values already stored on messages are ignored; those
+  messages are deleted at the room's next clear.
+- A clear deletes and broadcasts every message of the room in one pass rather than in batches;
+  a very large room holds all deleted message ids in memory and sends them in one
+  `notify.deleteMessageBulk` event.
 - The worker timer runs in every server process with only a process-local guard, so concurrent
   instances can overlap clears and double-broadcast or double-decrement room counters. A clear
   update only applies when `nextClearAt` still holds the value the worker read, so it does not

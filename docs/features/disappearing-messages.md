@@ -19,3 +19,5 @@ Per-room timed deletion of messages, distinct from the built-in retention policy
 - If retention policy and disappearing messages are both active, whichever deletes a message first wins; retention's pinned/thread settings are unaffected.
 - Expired message deletion does not update thread counts, refresh discussion metadata, or run `afterDeleteMessage` hooks.
 - Uploaded files and attachments are intentionally kept per the REQ-001 decision.
+- System messages (`MessageService.saveSystemMessage`) and imported messages (`insertMessage`) do not receive `expiresAt` and do not expire.
+- `sendMessage` resolves the room TTL by loading the room only when the passed room object has no document fields; a partial room that includes `msgs` but not `disappearing` is treated as a full room and resolves to Off.

@@ -36,7 +36,10 @@ and safe to retry. Requirement and decisions: [`REQ-003.md`](../custom/requireme
 - Password length limits (8–256) are duplicated in the request schema and the admin form; the e2e spec
   expects an unset password and needs a fresh DB (or cleared `Custom_EmergencyWipe_PasswordHash`) to rerun.
 - The wiped content field list lives in one place in `Messages` (`messageContentFields`, including
-  omnichannel fields `navigation`, `transferData`, `requestData`, `comment`, `token`), but there is no
-  direct model test asserting the Mongo filter/`$unset`; service tests mock the model.
+  `channels` and omnichannel fields `navigation`, `transferData`, `requestData`, `comment`, `token`,
+  constrained at compile time to known message keys), but there is no direct model test asserting the
+  Mongo filter/`$unset`; service tests mock the model.
+- Attachment deletion within a batch runs serially one file at a time, which can be slow for
+  workspaces with many uploads; kept serial to avoid races on the shared dedupe set in the MVP.
 - API coverage lives in the Playwright e2e and service unit tests; there is no dedicated
   `tests/end-to-end/api/emergency-wipe.ts` file yet.

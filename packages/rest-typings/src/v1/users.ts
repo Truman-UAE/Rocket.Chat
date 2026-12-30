@@ -242,7 +242,7 @@ export type UsersEndpoints = {
 	};
 
 	'/v1/users.resetAppLock': {
-		POST: (params: { userId?: string; username?: string; user?: string }) => void;
+		POST: (params: { userId: string } | { username: string } | { user: string }) => void;
 	};
 
 	'/v1/users.presence': {

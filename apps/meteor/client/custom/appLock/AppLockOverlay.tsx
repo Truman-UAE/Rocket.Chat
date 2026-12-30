@@ -1,5 +1,5 @@
 import { Box, Button, ButtonGroup, Field, FieldError, FieldGroup, FieldLabel, FieldRow, PasswordInput, Text } from '@rocket.chat/fuselage';
-import type { FormEvent } from 'react';
+import type { FormEvent, KeyboardEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ const AppLockOverlay = ({ onUnlock }: AppLockOverlayProps) => {
 	const [error, setError] = useState(false);
 	const [submitting, setSubmitting] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const dialogRef = useRef<HTMLDivElement>(null);
 	const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 	const inputId = useId();
 	const errorId = `${inputId}-error`;
@@ -52,8 +53,31 @@ const AppLockOverlay = ({ onUnlock }: AppLockOverlayProps) => {
 		setError(false);
 	};
 
+	const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+		if (event.key !== 'Tab' || !dialogRef.current) {
+			return;
+		}
+		const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>('input, button:not([disabled])'));
+		if (!focusable.length) {
+			return;
+		}
+		const first = focusable[0];
+		const last = focusable[focusable.length - 1];
+		if (event.shiftKey && document.activeElement === first) {
+			event.preventDefault();
+			last.focus();
+			return;
+		}
+		if (!event.shiftKey && document.activeElement === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	};
+
 	return createPortal(
 		<Box
+			ref={dialogRef}
+			onKeyDown={handleKeyDown}
 			position='fixed'
 			inset={0}
 			zIndex={10000}

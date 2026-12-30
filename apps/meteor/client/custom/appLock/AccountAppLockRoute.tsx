@@ -27,6 +27,13 @@ import {
 	type AppLockTimeout,
 } from './storage';
 
+const TIMEOUT_LABEL_KEYS = {
+	1: 'App_lock_timeout_1_minute',
+	5: 'App_lock_timeout_5_minutes',
+	15: 'App_lock_timeout_15_minutes',
+	30: 'App_lock_timeout_30_minutes',
+} as const satisfies Record<AppLockTimeout, string>;
+
 const AccountAppLockRoute = () => {
 	const { t } = useTranslation();
 	const dispatchToastMessage = useToastMessageDispatch();
@@ -59,16 +66,7 @@ const AccountAppLockRoute = () => {
 		return <NotAuthorizedPage />;
 	}
 
-	const timeoutOptions = APP_LOCK_TIMEOUTS.map((minutes) => {
-		const labelKey = {
-			1: 'App_lock_timeout_1_minute',
-			5: 'App_lock_timeout_5_minutes',
-			15: 'App_lock_timeout_15_minutes',
-			30: 'App_lock_timeout_30_minutes',
-		} as const;
-
-		return [String(minutes), t(labelKey[minutes])] as const;
-	});
+	const timeoutOptions = APP_LOCK_TIMEOUTS.map((minutes) => [String(minutes), t(TIMEOUT_LABEL_KEYS[minutes])] as const);
 
 	const handleSave = async () => {
 		setPasswordError(null);

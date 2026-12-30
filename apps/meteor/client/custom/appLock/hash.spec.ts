@@ -35,5 +35,6 @@ describe('app lock password hashing', () => {
 	it('returns false for malformed records instead of throwing', async () => {
 		expect(await verifyPassword('secret', { salt: '!!!', hash: '!!!', iterations: 10 })).toBe(false);
 		expect(await verifyPassword('secret', { salt: '', hash: '', iterations: 0 })).toBe(false);
+		expect(await verifyPassword('secret', { salt: 'c2FsdA==', hash: 'aGFzaA==', iterations: 2 ** 40 })).toBe(false);
 	});
 });

@@ -1,5 +1,5 @@
 import { useUser, useSetting } from '@rocket.chat/ui-contexts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { hashPassword, verifyPassword } from './hash';
 import { IdleTracker } from './idle';
@@ -152,6 +152,10 @@ export const useAppLock = (): AppLockContextValue => {
 
 		const onActivity = () => {
 			const activityAt = Date.now();
+			if (tracker.isLockDue(timeoutMs, activityAt)) {
+				lock();
+				return;
+			}
 			tracker.recordActivity(activityAt);
 			if (activityAt - lastWrittenAt >= ACTIVITY_WRITE_INTERVAL_MS) {
 				lastWrittenAt = activityAt;
@@ -190,12 +194,12 @@ export const useAppLock = (): AppLockContextValue => {
 	}, [enabled, locked, record, userId]);
 
 	const lockNow = useCallback(() => {
-		if (!enabled || !userId) {
+		if (!enabled || !userId || !record) {
 			return;
 		}
 		writeLocked(userId, true);
 		setLockedState(true);
-	}, [enabled, userId]);
+	}, [enabled, record, userId]);
 
 	const unlock = useCallback(
 		async (password: string): Promise<boolean> => {
@@ -249,14 +253,22 @@ export const useAppLock = (): AppLockContextValue => {
 		setLockedState(false);
 	}, [enabled, userId]);
 
-	return {
-		enabled: Boolean(enabled),
-		configured: Boolean(enabled) && record !== null,
-		locked: Boolean(enabled) && locked,
-		config: enabled && record ? { timeoutMinutes: record.timeoutMinutes, lockOnHidden: record.lockOnHidden } : DEFAULT_CONFIG,
-		saveConfig,
-		removeConfig,
-		lockNow,
-		unlock,
-	};
+	const config = useMemo<AppLockConfig>(
+		() => (enabled && record ? { timeoutMinutes: record.timeoutMinutes, lockOnHidden: record.lockOnHidden } : DEFAULT_CONFIG),
+		[enabled, record],
+	);
+
+	return useMemo(
+		() => ({
+			enabled: Boolean(enabled),
+			configured: Boolean(enabled) && record !== null,
+			locked: Boolean(enabled) && locked,
+			config,
+			saveConfig,
+			removeConfig,
+			lockNow,
+			unlock,
+		}),
+		[config, enabled, lockNow, locked, record, removeConfig, saveConfig, unlock],
+	);
 };

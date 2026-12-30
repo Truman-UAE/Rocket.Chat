@@ -1,3 +1,5 @@
+import { MAX_PBKDF2_ITERATIONS } from './hash';
+
 export const APP_LOCK_STORAGE_PREFIX = 'Custom_AppLock';
 
 export const APP_LOCK_TIMEOUTS = [1, 5, 15, 30] as const;
@@ -77,7 +79,12 @@ export const readAppLockRecord = (userId: string): AppLockRecord | null => {
 	if (value.version !== 1 || value.algorithm !== 'PBKDF2-SHA-256') {
 		return null;
 	}
-	if (typeof value.iterations !== 'number' || !Number.isInteger(value.iterations) || value.iterations <= 0) {
+	if (
+		typeof value.iterations !== 'number' ||
+		!Number.isInteger(value.iterations) ||
+		value.iterations <= 0 ||
+		value.iterations > MAX_PBKDF2_ITERATIONS
+	) {
 		return null;
 	}
 	if (typeof value.salt !== 'string' || !value.salt || typeof value.hash !== 'string' || !value.hash) {

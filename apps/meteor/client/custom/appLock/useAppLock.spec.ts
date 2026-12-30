@@ -120,6 +120,18 @@ describe('useAppLock', () => {
 		expect(result.current.locked).toBe(true);
 	});
 
+	it('locks instead of resetting the countdown when focus returns after the timeout elapsed', () => {
+		writeAppLockRecord(USER_ID, record);
+		const { result } = renderHook(() => useAppLock());
+
+		act(() => {
+			jest.setSystemTime(Date.now() + TIMEOUT_MS + 1000);
+			window.dispatchEvent(new Event('focus'));
+		});
+
+		expect(result.current.locked).toBe(true);
+	});
+
 	it('locks immediately on hidden when lockOnHidden is enabled', () => {
 		writeAppLockRecord(USER_ID, { ...record, lockOnHidden: true });
 		const { result } = renderHook(() => useAppLock());

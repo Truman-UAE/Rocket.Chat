@@ -1,6 +1,7 @@
 export const APP_LOCK_ALGORITHM = 'PBKDF2-SHA-256' as const;
 
-const PBKDF2_ITERATIONS = 310_000;
+export const PBKDF2_ITERATIONS = 310_000;
+export const MAX_PBKDF2_ITERATIONS = 1_000_000;
 const SALT_BYTES = 16;
 const HASH_BITS = 256;
 
@@ -68,7 +69,7 @@ export const verifyPassword = async (
 	password: string,
 	record: Pick<AppLockPasswordHash, 'salt' | 'hash' | 'iterations'>,
 ): Promise<boolean> => {
-	if (!record || !Number.isInteger(record.iterations) || record.iterations <= 0) {
+	if (!record || !Number.isInteger(record.iterations) || record.iterations <= 0 || record.iterations > MAX_PBKDF2_ITERATIONS) {
 		return false;
 	}
 

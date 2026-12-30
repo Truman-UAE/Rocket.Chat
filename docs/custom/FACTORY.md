@@ -5,7 +5,7 @@ This fork builds a custom product on top of Rocket.Chat. Upstream conventions st
 
 ## Repo & branches
 
-- `origin` = `Truman-UAE/Rocket.Chat` (our product); `upstream` = `RocketChat/Rocket.Chat`.
+- `origin` = `Truman-UAE/Rocket.Chat` (GitHub fork); `gitlab` = `uae-group4810253/Rocket-Chat` (GitLab chính sau khi chuyển dự án); `upstream` = `RocketChat/Rocket.Chat`.
 - `main` = product branch. `develop` mirrors `upstream/develop`. Sync per `docs/custom/UPSTREAM.md`.
 - Fork baseline is recorded in `docs/custom/UPSTREAM.md`.
 
@@ -35,6 +35,8 @@ This fork builds a custom product on top of Rocket.Chat. Upstream conventions st
 ## Verification (run before saying "done")
 
 - Runbook + feature map + timings: `docs/custom/verify.md`; skill: `.claude/skills/rc-verify/SKILL.md`.
+- Deterministic guardrails: `yarn verify:custom` (REQ docs + index, EE boundary, custom tests alongside code; `--base <ref>`, `--allow-ee` or `[allow-ee]` in commit/PR body, `--skip-test-check`). CI: `.github/workflows/ci-custom.yml`.
+- Local CI gate: `yarn ci:local` (verify:custom, script tests, `format:check`, docs links, oxlint on changed files; add `--with-build` / `--with-e2e` / `--all-e2e`, `--base <ref>`, `--help`).
 - Lint/format: `yarn lint`, `yarn format:check`
 - Unit: `yarn testunit`; in `apps/meteor`: `.testunit:server`, `.testapi`
 - E2E: start app with `TEST_MODE=true yarn dev`; in `apps/meteor`: `yarn test:e2e ./tests/e2e/<spec>.ts`

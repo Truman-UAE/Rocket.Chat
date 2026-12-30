@@ -73,6 +73,9 @@ test.describe.serial('REQ-002 app lock', () => {
 			await expect(dialog).toBeVisible();
 			await page.screenshot({ path: 'tests/e2e/.playwright/req-002-app-lock-locked.png' });
 
+			const backgroundColor = await dialog.evaluate((element) => window.getComputedStyle(element).backgroundColor);
+			expect(backgroundColor).toMatch(/^rgb\(/);
+
 			const viewport = page.viewportSize();
 			const box = await dialog.boundingBox();
 			expect(box).not.toBeNull();
@@ -148,5 +151,30 @@ test.describe.serial('REQ-002 app lock', () => {
 		});
 
 		await expect(lockDialog(page)).toBeVisible();
+	});
+
+	test('removes the app lock from the settings page without editing the form', async ({ page }) => {
+		await configureAppLock(page);
+		await page.getByRole('button', { name: 'Remove app lock' }).click();
+		await new ToastMessages(page).waitForDisplay({ type: 'success', message: 'App lock removed' });
+
+		await page.reload();
+		await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Remove app lock' })).not.toBeVisible();
+	});
+
+	test('does not lock when the feature is disabled while a lock is persisted', async ({ page, api }) => {
+		await page.clock.install();
+		await configureAppLock(page);
+		await page.clock.fastForward(ONE_MINUTE_MS + 1000);
+		await expect(lockDialog(page)).toBeVisible();
+
+		await setSettingValueById(api, 'Custom_AppLock_Enabled', false);
+		await page.reload();
+
+		await expect(lockDialog(page)).not.toBeVisible();
+		await expect(page.getByText('You are not authorized to view this page.')).toBeVisible();
+
+		await setSettingValueById(api, 'Custom_AppLock_Enabled', true);
 	});
 });

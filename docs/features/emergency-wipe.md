@@ -27,12 +27,16 @@ and safe to retry. Requirement and decisions: [`REQ-003.md`](../custom/requireme
 - Wipe is synchronous inside the HTTP request; very large workspaces can exceed client/HTTP timeouts.
   There is no cross-collection transaction; notifications are best-effort, and a crash between hiding and
   notifications can drop broadcasts even though room counters are reset idempotently before hiding.
+- Upload deletion is best-effort: a failed storage/row delete is logged and the wipe continues; because
+  the message's file refs are then unset/hidden (and trash purged), the failed file is not retried by a
+  later wipe and can remain orphaned in storage.
 - The emergency screen maps 401/429 by matching the server's English error text because
   `API.v1.unauthorized`/`tooManyRequests` carry no `errorType`.
 - Hidden message metadata remains in the database and can affect message-based analytics; `lm` is kept.
 - Password length limits (8–256) are duplicated in the request schema and the admin form; the e2e spec
   expects an unset password and needs a fresh DB (or cleared `Custom_EmergencyWipe_PasswordHash`) to rerun.
-- The wiped content field list is hand-maintained in two places in `Messages` (filter conditions and
-  `$unset` map); adding a content field requires updating both.
+- The wiped content field list lives in one place in `Messages` (`messageContentFields`, including
+  omnichannel fields `navigation`, `transferData`, `requestData`, `comment`, `token`), but there is no
+  direct model test asserting the Mongo filter/`$unset`; service tests mock the model.
 - API coverage lives in the Playwright e2e and service unit tests; there is no dedicated
   `tests/end-to-end/api/emergency-wipe.ts` file yet.

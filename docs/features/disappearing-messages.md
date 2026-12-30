@@ -1,29 +1,63 @@
 # Disappearing messages (REQ-001)
 
-Per-room timed deletion of messages, distinct from the built-in retention policy.
+Per-room timed deletion of messages, distinct from the built-in retention policy. While a TTL
+is enabled on a room, the room is emptied on a repeating schedule: every message in the room
+is deleted at each clear point, then the next clear point is scheduled one TTL later.
 
 ## Model
 
-- A room stores its TTL in `disappearing.ttlDays` (allowed values: 1, 3, 7, 14, 30, 180, 365 days; absent or `null` means Off). The setting is changed through `rooms.saveRoomSettings` with `disappearingTtlDays`, guarded by `edit-room`.
-- A message sent while the room has a TTL gets `expiresAt` = send time + TTL. Messages sent before the TTL was enabled keep no `expiresAt` and are not touched when the TTL changes or is turned off.
-- Messages are removed by an app-level worker (every 60 seconds; 2 seconds under `TEST_MODE=true`, overridable with `DISAPPEARING_MESSAGES_INTERVAL_MS`). It deletes expired messages through the model, so they enter the 30-day trash, broadcasts `notify.deleteMessageBulk`, clears read receipts, and updates the room's last message. Files and attachments are kept.
+- A room stores `disappearing.ttlDays` (allowed values: 1, 3, 7, 14, 30, 180, 365 days) and
+  `disappearing.nextClearAt` (the next time the room is emptied). Absent `disappearing` means
+  Off. The setting is changed through `rooms.saveRoomSettings` with `disappearingTtlDays`,
+  guarded by `edit-room`.
+- Enabling a TTL or changing it to another value sets `nextClearAt = now + ttlDays`; saving the
+  same value keeps the existing `nextClearAt`. Turning the TTL off unsets `disappearing`, so
+  remaining messages stay and no further clear is scheduled.
+- Messages carry no per-message expiry; a message lives until the room's next clear point.
+  This applies to messages sent before the TTL was enabled as well as messages sent after it.
+- A worker runs every 60 seconds (2 seconds under `TEST_MODE=true`, overridable with
+  `DISAPPEARING_MESSAGES_INTERVAL_MS`) and finds rooms with `disappearing.nextClearAt <= now`.
+  For each due room it deletes every message through the model, so messages enter the 30-day
+  trash, it broadcasts `notify.deleteMessageBulk`, clears read receipts, and resets the room's
+  last message and message count. It then advances `nextClearAt` by whole TTL intervals until
+  the value is after `now` (missed milestones are skipped with a single clear) and notifies the
+  room change. Files and attachments are kept.
+- A failure in one room is logged and does not stop the other due rooms; the failed room's
+  `nextClearAt` is left unchanged so it is retried on the next tick.
 
 ## Feature flag
 
-`Custom_DisappearingMessages_Enabled` (default `true`) hides the edit-room control. While `false`, new messages do not get `expiresAt` and the worker does not run.
+`Custom_DisappearingMessages_Enabled` (default `true`) hides the edit-room control and stops
+the worker from running. While `false`, rooms keep their stored TTL and `nextClearAt`.
 
 ## Gaps
 
-- The edit-room control is shown for public channels and private groups (`c`/`p`) only. The server-side behavior works for any room carrying `disappearing.ttlDays`.
-- Expired messages stay in `rocketchat__trash` for 30 days; they are not purged early.
-- If retention policy and disappearing messages are both active, whichever deletes a message first wins; retention's pinned/thread settings are unaffected.
-- Expired message deletion does not update thread counts, refresh discussion metadata, or run `afterDeleteMessage` hooks.
+- Rooms saved before the room-clear behaviour that carry `disappearing.ttlDays` without
+  `disappearing.nextClearAt` are not cleared until their TTL is saved again; no migration
+  backfills the clear point. Any legacy `expiresAt` values already stored on messages are
+  ignored; those messages are deleted at the room's next clear.
+- The worker timer runs in every server process with only a process-local guard, so concurrent
+  instances can overlap clears and double-broadcast or double-decrement room counters. A clear
+  update only applies when `nextClearAt` still holds the value the worker read, so it does not
+  overwrite a TTL change that happened meanwhile.
+- A message inserted while a room is being cleared can miss that clear and remain until the
+  next cycle.
+- Message deletion does not update thread counts, refresh discussion metadata, or run
+  `afterDeleteMessage` hooks.
+- Pinned messages are not excluded from a clear; messages stay in `rocketchat__trash` for 30
+  days and are not purged early.
+- If retention policy and disappearing messages are both active, whichever deletes a message
+  first wins; retention's pinned/thread settings are unaffected.
 - Uploaded files and attachments are intentionally kept per the REQ-001 decision.
-- System messages (`MessageService.saveSystemMessage`) and imported messages (`insertMessage`) do not receive `expiresAt` and do not expire.
-- `sendMessage` resolves the room TTL by loading the room only when the passed room object has no document fields; a partial room that includes `msgs` but not `disappearing` is treated as a full room and resolves to Off.
-- The worker timer runs in every server process with only a process-local guard, so concurrent instances can overlap deletes and double-decrement room counters/last message.
-- `expiresAt` appears in message response schemas; only `rooms.saveRoomSettings` has a changelog row (message-returning endpoints' changelogs are pending).
-- The room TTL is typed as `number` in the room schema, model methods and REST props; only the edit form narrows to the allowed TTL union, and the REST enum validates HTTP callers.
-- The worker's `api.broadcast` and `notifyOnRoomChangedById` calls are fire-and-forget (`void`), matching existing cleanup code; their rejections are not awaited.
-- `DISAPPEARING_MESSAGES_INTERVAL_MS` accepts any truthy number, including negative or infinite values.
+- The edit-room control is shown for public channels and private groups (`c`/`p`) only. The
+  server-side behavior works for any room carrying `disappearing.ttlDays`.
+- `disappearing.nextClearAt` appears in room response/publish fields; only
+  `rooms.saveRoomSettings` has a changelog row (room-returning endpoints' changelogs are
+  pending).
+- The room TTL is typed as `number` in the room schema, model methods and REST props; only the
+  edit form narrows to the allowed TTL union, and the REST enum validates HTTP callers.
+- The worker's `api.broadcast` and `notifyOnRoomChangedById` calls are fire-and-forget (`void`),
+  matching existing cleanup code; their rejections are not awaited.
+- `DISAPPEARING_MESSAGES_INTERVAL_MS` accepts any truthy number, including negative or infinite
+  values.
 - The e2e spec does not delete the channel it creates.

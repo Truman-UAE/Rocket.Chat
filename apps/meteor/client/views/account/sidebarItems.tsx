@@ -1,5 +1,6 @@
 import { defaultFeaturesPreview, FeaturePreviewBadge } from '@rocket.chat/ui-client';
 
+import { isSubtleCryptoAvailable } from '../../custom/appLock/hash';
 import { hasPermission, hasAtLeastOnePermission } from '../../lib/authorization';
 import { createSidebarItems } from '../../lib/createSidebarItems';
 import { settings } from '../../lib/settings';
@@ -53,7 +54,7 @@ export const {
 		href: '/account/app-lock',
 		i18nLabel: 'App_lock',
 		icon: 'lock',
-		permissionGranted: (): boolean => Boolean(settings.peek<boolean>('Custom_AppLock_Enabled')),
+		permissionGranted: (): boolean => Boolean(settings.peek<boolean>('Custom_AppLock_Enabled')) && isSubtleCryptoAvailable(),
 	},
 	{
 		href: '/account/accessibility-and-appearance',

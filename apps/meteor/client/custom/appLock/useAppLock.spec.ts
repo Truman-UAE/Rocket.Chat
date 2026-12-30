@@ -149,7 +149,7 @@ describe('useAppLock', () => {
 
 		act(() => {
 			setVisibilityState('hidden');
-			jest.advanceTimersByTime(TIMEOUT_MS);
+			jest.setSystemTime(Date.now() + TIMEOUT_MS + 1000);
 			setVisibilityState('visible');
 		});
 

@@ -64,7 +64,7 @@ export const checkCustomTests = (root, { changedFiles, addedFiles }) => {
 
 	for (const file of addedFiles.filter((f) => E2E_CUSTOM_RE.test(f))) {
 		const content = existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : '';
-		if (!/\btest(?:\.describe(?:\.serial)?)?\s*\(/.test(content)) {
+		if (!/\btest(?:\.\w+)*\s*\(/.test(content)) {
 			errors.push(`${file}: no test( or test.describe( block`);
 		}
 	}

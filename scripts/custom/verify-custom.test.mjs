@@ -119,6 +119,20 @@ test('custom-tests accepts custom e2e specs with test or test.describe', () => {
 		}).ok,
 		true,
 	);
+	for (const source of [
+		"test.skip('x', () => {});\n",
+		"test.only('x', () => {});\n",
+		"test.describe.skip('x', () => {});\n",
+	]) {
+		const root = fixture({ 'apps/meteor/tests/e2e/custom/c.spec.ts': source });
+		assert.equal(
+			checkCustomTests(root, {
+				changedFiles: ['apps/meteor/tests/e2e/custom/c.spec.ts'],
+				addedFiles: ['apps/meteor/tests/e2e/custom/c.spec.ts'],
+			}).ok,
+			true,
+		);
+	}
 });
 
 test('custom-tests requires a test change when server or model code changes', () => {

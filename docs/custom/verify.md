@@ -76,7 +76,7 @@ node scripts/custom/verify-custom.mjs --base <ref> --allow-ee --skip-test-check
 
 - Check a — req-docs: mọi `docs/custom/requirements/REQ-*.md` có heading `## Intent`, `## Done`, `## Boundary`, `## Verification` + dòng `- Door:`; `README.md` index khớp đúng danh sách file REQ hiện có.
 - Check b — boundary: diff (`<base>...HEAD`, default `origin/main`) cộng thay đổi working tree/untracked ở local không chạm `ee/` hoặc `apps/meteor/ee/`, trừ khi `--allow-ee` hoặc commit/PR body có `[allow-ee]`. Vì repo squash-merge (mất PR body), PR chạm `ee/` cần ghi `[allow-ee]` trong commit message để push run trên `main` cũng thấy.
-- Check c — custom-tests: file `apps/meteor/tests/e2e/custom/*.spec.ts` mới thêm phải có ít nhất 1 `test(`/`test.describe(`; thay đổi trong `apps/meteor/server/` hoặc `packages/models/src/models/` phải kèm ít nhất 1 file test `*.test.ts`/`*.spec.ts` (`--skip-test-check` để bỏ qua).
+- Check c — custom-tests: file `apps/meteor/tests/e2e/custom/*.spec.ts` mới thêm phải có ít nhất 1 `test(`/`test.describe(` (kể cả `test.skip`/`test.only`/`test.describe.skip`); thay đổi trong `apps/meteor/server/` hoặc `packages/models/src/models/` phải kèm ít nhất 1 file test `*.test.ts`/`*.spec.ts` (`--skip-test-check` để bỏ qua).
 - CI: `.github/workflows/ci-custom.yml` chạy `node scripts/custom/verify-custom.mjs --base <PR base sha | commit trước trên push>` + test cho script trên `pull_request` (base `main`) và `push` (`main`), cần `fetch-depth: 0` để có `<base>...HEAD`; nếu `before` không còn reachable (rebase/force-push) thì fallback về `HEAD^`.
 
 ## Lưu ý

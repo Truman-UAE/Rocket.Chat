@@ -1,10 +1,9 @@
-import type { IRoom } from '@rocket.chat/core-typings';
 import { useEndpoint } from '@rocket.chat/ui-contexts';
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { teamsQueryKeys } from '../../../../../lib/queryKeys';
 import { getConfig } from '../../../../../lib/utils/getConfig';
-import { mapMessageFromApi } from '../../../../../lib/utils/mapMessageFromApi';
+import { mapRoomFromApi } from '../../../../../lib/utils/mapRoomFromApi';
 
 type TeamsChannelListOptions = {
 	teamId: string;
@@ -29,17 +28,7 @@ export const useTeamsChannelList = ({ teamId, type, text }: TeamsChannelListOpti
 			});
 
 			return {
-				items: rooms.map(({ _updatedAt, lastMessage, lm, ts, webRtcCallStartTime, usersWaitingForE2EKeys, ...room }): IRoom => ({
-					...(lm && { lm: new Date(lm) }),
-					...(ts && { ts: new Date(ts) }),
-					_updatedAt: new Date(_updatedAt),
-					...(lastMessage && { lastMessage: mapMessageFromApi(lastMessage) }),
-					...(webRtcCallStartTime && { webRtcCallStartTime: new Date(webRtcCallStartTime) }),
-					...(usersWaitingForE2EKeys && {
-						usersWaitingForE2EKeys: usersWaitingForE2EKeys?.map(({ userId, ts }) => ({ userId, ts: new Date(ts) })),
-					}),
-					...room,
-				})),
+				items: rooms.map(mapRoomFromApi),
 				itemCount: total,
 			};
 		},

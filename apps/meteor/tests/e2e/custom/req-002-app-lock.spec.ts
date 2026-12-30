@@ -1,0 +1,135 @@
+import type { Page } from '@playwright/test';
+
+import { ADMIN_CREDENTIALS } from '../config/constants';
+import { Users } from '../fixtures/userStates';
+import { Login } from '../page-objects';
+import { ToastMessages } from '../page-objects/fragments';
+import { setSettingValueById } from '../utils';
+import { test, expect } from '../utils/test';
+
+const APP_LOCK_PASSWORD = 'lock-pass-1234';
+const ONE_MINUTE_MS = 60_000;
+
+test.use({ storageState: Users.admin.state });
+
+test.describe.serial('REQ-002 app lock', () => {
+	test.beforeAll(async ({ api }) => {
+		await setSettingValueById(api, 'Custom_AppLock_Enabled', true);
+	});
+
+	test.afterAll(async ({ api }) => {
+		await setSettingValueById(api, 'Custom_AppLock_Enabled', false);
+	});
+
+	const lockDialog = (page: Page) => page.getByRole('dialog', { name: 'App lock' });
+
+	const configureAppLock = async (page: Page, { lockOnHidden = false } = {}) => {
+		await page.goto('/account/app-lock');
+		await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+
+		await page.getByLabel('App lock password').fill(APP_LOCK_PASSWORD);
+		await page.getByLabel('Confirm app lock password').fill(APP_LOCK_PASSWORD);
+		await page.getByLabel('Lock after inactivity').click();
+		await page.getByRole('option', { name: '1 minute', exact: true }).click();
+		if (lockOnHidden) {
+			await page.getByLabel('Lock when the tab or app is hidden').check();
+		}
+
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await new ToastMessages(page).waitForDisplay({
+			type: 'success',
+			message: 'App lock password saved',
+		});
+	};
+
+	const unlock = async (page: Page, password: string) => {
+		const dialog = lockDialog(page);
+		await dialog.getByLabel('App lock password').fill(password);
+		await dialog.getByRole('button', { name: 'Unlock' }).click();
+	};
+
+	test('locks after the idle timeout, rejects a wrong password, unlocks, survives a reload while locked and resets on logout', async ({
+		page,
+	}) => {
+		await page.clock.install();
+		await configureAppLock(page);
+
+		await test.step('locks after the idle timeout and covers the viewport', async () => {
+			await page.clock.fastForward(ONE_MINUTE_MS + 1000);
+
+			const dialog = lockDialog(page);
+			await expect(dialog).toBeVisible();
+
+			const viewport = page.viewportSize();
+			const box = await dialog.boundingBox();
+			expect(box).not.toBeNull();
+			if (viewport && box) {
+				expect(box.x).toBeLessThanOrEqual(0);
+				expect(box.y).toBeLessThanOrEqual(0);
+				expect(box.width).toBeGreaterThanOrEqual(viewport.width);
+				expect(box.height).toBeGreaterThanOrEqual(viewport.height);
+			}
+		});
+
+		await test.step('a wrong password reports an error and keeps the app locked', async () => {
+			await unlock(page, 'wrong-password');
+			await expect(lockDialog(page)).toBeVisible();
+			await expect(lockDialog(page).getByText('Incorrect password')).toBeVisible();
+		});
+
+		await test.step('the correct password unlocks the app', async () => {
+			await unlock(page, APP_LOCK_PASSWORD);
+			await expect(lockDialog(page)).not.toBeVisible();
+		});
+
+		await test.step('reloading while locked keeps the app locked', async () => {
+			await page.clock.fastForward(ONE_MINUTE_MS + 1000);
+			await expect(lockDialog(page)).toBeVisible();
+
+			await page.reload();
+			await expect(lockDialog(page)).toBeVisible();
+
+			await unlock(page, APP_LOCK_PASSWORD);
+			await expect(lockDialog(page)).not.toBeVisible();
+		});
+
+		await test.step('forgot password logs out and clears the app lock', async () => {
+			await page.clock.fastForward(ONE_MINUTE_MS + 1000);
+			await lockDialog(page).getByRole('button', { name: 'Forgot password? Log out to reset' }).click();
+
+			const poLogin = new Login(page);
+			await poLogin.waitForDisplay();
+			await poLogin.login(ADMIN_CREDENTIALS.username, ADMIN_CREDENTIALS.password);
+			await expect(page.getByRole('main', { name: 'Login', exact: true })).not.toBeVisible();
+
+			await page.goto('/account/app-lock');
+			await expect(page.getByRole('heading', { name: 'App lock', exact: true })).toBeVisible();
+			await page.clock.fastForward(ONE_MINUTE_MS + 1000);
+			await expect(lockDialog(page)).not.toBeVisible();
+		});
+	});
+
+	test('does not lock when no password is configured', async ({ page }) => {
+		await page.clock.install();
+		await page.goto('/home');
+		await expect(page.getByRole('main')).toBeVisible();
+
+		await page.clock.fastForward(30 * ONE_MINUTE_MS);
+		await expect(lockDialog(page)).not.toBeVisible();
+	});
+
+	test('locks immediately when locking on hidden is enabled', async ({ page }) => {
+		await page.clock.install();
+		await configureAppLock(page, { lockOnHidden: true });
+
+		await page.evaluate(() => {
+			Object.defineProperty(document, 'visibilityState', {
+				configurable: true,
+				get: () => 'hidden',
+			});
+			document.dispatchEvent(new Event('visibilitychange'));
+		});
+
+		await expect(lockDialog(page)).toBeVisible();
+	});
+});

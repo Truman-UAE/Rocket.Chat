@@ -80,6 +80,22 @@ export class ServerEventsRaw extends BaseRaw<IServerEvent> implements IServerEve
 		});
 	}
 
+	findLastEventByTypeAndIp(type: IServerEvent['t'], ip: string): Promise<IServerEvent | null> {
+		return this.findOne<IServerEvent>({ t: type, ip }, { sort: { ts: -1 } });
+	}
+
+	countEventsByTypeAndIpSince(type: IServerEvent['t'], ip: string, since: Date): Promise<number> {
+		return this.countDocuments({ t: type, ip, ts: { $gte: since } });
+	}
+
+	countEventsByTypeSince(type: IServerEvent['t'], since: Date): Promise<number> {
+		return this.countDocuments({ t: type, ts: { $gte: since } });
+	}
+
+	findLastEventByType(type: IServerEvent['t']): Promise<IServerEvent | null> {
+		return this.findOne<IServerEvent>({ t: type }, { sort: { ts: -1 } });
+	}
+
 	async createAuditServerEvent<K extends keyof IServerEvents, E extends IServerEvents[K]>(
 		key: K,
 		data: ExtractDataToParams<E>,
@@ -111,5 +127,6 @@ function toAuditServerEvent<K extends keyof IServerEvents, E extends IServerEven
 		// deprecated just to keep backward compatibility
 		ip: '0.0.0.0',
 		...(actor.type === 'user' && { ip: actor?.ip || '0.0.0.0', u: { _id: actor._id, username: actor.username } }),
+		...(actor.type === 'system' && actor.ip && { ip: actor.ip }),
 	};
 }

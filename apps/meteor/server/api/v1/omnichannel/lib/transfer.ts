@@ -13,15 +13,12 @@ export async function findLivechatTransferHistory({
 	rid: string;
 	pagination: { offset: number; count: number; sort: Record<string, 1 | -1> };
 }): Promise<PaginatedResult<{ history: IOmnichannelSystemMessage['transferData'][] }>> {
-	const { cursor, totalCount } = Messages.findPaginated(
-		{ rid, t: 'livechat_transfer_history' },
-		{
-			projection: { transferData: 1 },
-			sort: sort || { ts: 1 },
-			skip: offset,
-			limit: count,
-		},
-	);
+	const { cursor, totalCount } = Messages.findPaginatedByRoomIdAndType(rid, 'livechat_transfer_history', {
+		projection: { transferData: 1 },
+		sort: sort || { ts: 1 },
+		skip: offset,
+		limit: count,
+	});
 
 	const [history, total] = await Promise.all([cursor.map(normalizeTransferHistory).toArray(), totalCount]);
 

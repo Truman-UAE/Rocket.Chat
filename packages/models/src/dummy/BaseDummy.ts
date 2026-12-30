@@ -194,6 +194,13 @@ export class BaseDummy<
 		};
 	}
 
+	async trashDeleteMany(_filter?: Filter<TDeleted>, _options?: DeleteOptions): Promise<DeleteResult> {
+		return {
+			acknowledged: true,
+			deletedCount: 0,
+		};
+	}
+
 	// Trash
 	trashFind<P extends TDeleted>(
 		_query: Filter<TDeleted>,

@@ -1,7 +1,9 @@
 import type {
 	ILivechatDepartment,
 	IMessage,
+	IOmnichannelSystemMessage,
 	IRoom,
+	ITranslatedMessage,
 	IUser,
 	MessageTypesValues,
 	RocketChatRecordDeleted,
@@ -32,6 +34,41 @@ import type {
 
 import { readSecondaryPreferred } from '../database/database';
 import { BaseRaw, type TrashStore } from './BaseRaw';
+
+const messageContentFields = [
+	'attachments',
+	'file',
+	'files',
+	'fileUpload',
+	'urls',
+	'blocks',
+	'md',
+	'html',
+	'tokens',
+	'translations',
+	'content',
+	'e2eMentions',
+	'mentions',
+	'channels',
+	'reactions',
+	'actionLinks',
+	'location',
+	'customFields',
+	'slaData',
+	'priorityData',
+	'navigation',
+	'transferData',
+	'requestData',
+	'comment',
+	'token',
+] as const satisfies readonly (keyof IMessage | keyof IOmnichannelSystemMessage | keyof ITranslatedMessage)[];
+
+const messageContentConditions: Filter<IMessage>[] = [
+	{ msg: { $ne: '' } },
+	...messageContentFields.map((field) => ({ [field]: { $exists: true, $ne: [] } })),
+];
+
+const messageContentUnset: UpdateFilter<IMessage>['$unset'] = Object.fromEntries(messageContentFields.map((field) => [field, 1]));
 
 export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 	constructor(db: Db, trash?: TrashStore<RocketChatRecordDeleted<IMessage>>) {
@@ -129,6 +166,7 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 		const query = {
 			rid: roomId,
 			t: type,
+			_hidden: { $ne: true },
 		};
 
 		return this.findPaginated<T, O>(query, options);
@@ -1936,5 +1974,39 @@ export class MessagesRaw extends BaseRaw<IMessage> implements IMessagesModel {
 				$unset: { file: 1 },
 			},
 		);
+	}
+
+	async findIdsAndRidsBatchAfterId(
+		afterId: string | null,
+		limit: number,
+	): Promise<Pick<IMessage, '_id' | 'rid' | 'file' | 'files' | '_hidden'>[]> {
+		const query: Filter<IMessage> = {
+			...(afterId ? { _id: { $gt: afterId } } : {}),
+			$or: [...messageContentConditions, { _hidden: { $ne: true } }],
+		};
+
+		return this.find<Pick<IMessage, '_id' | 'rid' | 'file' | 'files' | '_hidden'>>(query, {
+			projection: { _id: 1, rid: 1, file: 1, files: 1, _hidden: 1 },
+			sort: { _id: 1 },
+			limit,
+		}).toArray();
+	}
+
+	async clearContentByIds(ids: string[]): Promise<UpdateResult> {
+		if (!ids.length) {
+			return { acknowledged: true, matchedCount: 0, modifiedCount: 0, upsertedCount: 0, upsertedId: null };
+		}
+
+		return this.updateMany(
+			{ _id: { $in: ids }, $or: messageContentConditions },
+			{
+				$set: { msg: '' },
+				$unset: messageContentUnset,
+			},
+		);
+	}
+
+	findTrashFileRefs(): FindCursor<Pick<IMessage, 'file' | 'files'>> | undefined {
+		return this.trashFind({}, { projection: { file: 1, files: 1 } });
 	}
 }

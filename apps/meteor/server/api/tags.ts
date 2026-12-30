@@ -29,6 +29,7 @@ export type ApiTag =
 	| 'Directory'
 	| 'E2E'
 	| 'Email Inbox'
+	| 'Emergency Wipe'
 	| 'Exchange'
 	| 'Federation'
 	| 'Groups'

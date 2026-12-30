@@ -9,6 +9,10 @@ export interface IServerEventsModel extends IBaseModel<IServerEvent> {
 	findLastSuccessfulAttemptByUsername(username: string): Promise<IServerEvent | null>;
 	countFailedAttemptsByUsernameSince(username: string, since: Date): Promise<number>;
 	countFailedAttemptsByIpSince(ip: string, since: Date): Promise<number>;
+	findLastEventByTypeAndIp(type: IServerEvent['t'], ip: string): Promise<IServerEvent | null>;
+	countEventsByTypeAndIpSince(type: IServerEvent['t'], ip: string, since: Date): Promise<number>;
+	countEventsByTypeSince(type: IServerEvent['t'], since: Date): Promise<number>;
+	findLastEventByType(type: IServerEvent['t']): Promise<IServerEvent | null>;
 	createAuditServerEvent<K extends keyof IServerEvents, E extends IServerEvents[K]>(
 		key: K,
 		data: ExtractDataToParams<E>,

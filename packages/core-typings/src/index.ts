@@ -142,6 +142,7 @@ export type * from './IAbacMembershipPreview';
 export * from './Abac';
 export type * from './ServerAudit/IAuditServerAbacAction';
 export type * from './ServerAudit/IAuditUserChangedEvent';
+export type * from './ServerAudit/IAuditEmergencyWipeEvent';
 
 export { schemas } from './Ajv';
 

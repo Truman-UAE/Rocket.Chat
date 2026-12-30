@@ -88,6 +88,7 @@ Read the doc that matches the task instead of scanning `docs/` wholesale.
 - [docs/adr/](docs/adr/) — architecture decision records
 - [ee/packages/xmpp-server/docs/](ee/packages/xmpp-server/docs/README.md) — the XMPP server is developed spec-first; its specs, ADRs, plans and compliance matrix live in the package, not here; `/xmpp-intent`, `/xmpp-spec` and `/xmpp-plan` drive its authoring stages from any directory
 - [docs/features/](docs/features/) — per-feature notes
+  - [emergency-wipe.md](docs/features/emergency-wipe.md) — workspace emergency wipe password, wipe mechanism, audit and accepted gaps
   - [uikit/](docs/features/uikit/README.md) — UiKit blocks, surfaces, rendering, interactions; field reference and per-surface support matrix
   - [discussions.md](docs/features/discussions.md) — what a discussion is, how it is created, its card and quote, why discussions never nest, and why a discussion started inside a discussion keeps its card there but is listed in the parent
   - [disappearing-messages.md](docs/features/disappearing-messages.md) — per-room timed message deletion: room TTL field, message `expiresAt`, worker and feature flag

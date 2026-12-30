@@ -18,6 +18,7 @@ const SecretURLPage = lazy(() => import('../views/invite/SecretURLPage'));
 const InvitePage = lazy(() => import('../views/invite/InvitePage'));
 const ConferenceRoute = lazy(() => import('../views/conference/ConferenceRoute'));
 const MailerUnsubscriptionPage = lazy(() => import('../views/mailer/MailerUnsubscriptionPage'));
+const EmergencyWipePage = lazy(() => import('../views/custom/EmergencyWipePage'));
 const LoginTokenRoute = lazy(() => import('../views/root/LoginTokenRoute'));
 const SAMLLoginRoute = lazy(() => import('../views/root/SAMLLoginRoute'));
 const ResetPasswordPage = lazy(() =>
@@ -120,6 +121,10 @@ declare module '@rocket.chat/ui-contexts' {
 			pathname: '/search';
 			pattern: '/search';
 		};
+		'emergency-wipe': {
+			pathname: '/emergency-wipe';
+			pattern: '/emergency-wipe';
+		};
 	}
 }
 
@@ -220,6 +225,11 @@ router.defineRoutes([
 		path: '/mailer/unsubscribe/:_id/:createdAt',
 		id: 'mailer-unsubscribe',
 		element: appLayout.wrap(<MailerUnsubscriptionPage />),
+	},
+	{
+		path: '/emergency-wipe',
+		id: 'emergency-wipe',
+		element: appLayout.wrap(<EmergencyWipePage />, { standalone: true }),
 	},
 	{
 		path: '/login-token/:token',

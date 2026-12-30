@@ -19,6 +19,7 @@ import type { DirectoryEndpoint } from './v1/directory';
 import type { ImEndpoints, DmEndpoints } from './v1/dm';
 import type { E2eEndpoints } from './v1/e2e';
 import type { EmailInboxEndpoints } from './v1/email-inbox';
+import type { EmergencyWipeEndpoints } from './v1/emergencyWipe';
 import type { EmojiCustomEndpoints } from './v1/emojiCustom';
 import type { ExchangeEndpoints } from './v1/exchange';
 import type { FederationEndpoints } from './v1/federation';
@@ -89,6 +90,7 @@ export interface Endpoints
 		E2eEndpoints,
 		AssetsEndpoints,
 		EmailInboxEndpoints,
+		EmergencyWipeEndpoints,
 		MailerEndpoints,
 		SubscriptionsEndpoints,
 		AutoTranslateEndpoints,
@@ -271,6 +273,7 @@ export * from './v1/e2e/e2eSetUserPublicAndPrivateKeysParamsPOST';
 export * from './v1/e2e';
 export * from './v1/import';
 export * from './v1/email-inbox';
+export * from './v1/emergencyWipe';
 export * from './v1/calendar';
 export type * from './v1/federation';
 export * from './v1/contacts';

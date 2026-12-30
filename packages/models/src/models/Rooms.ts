@@ -1619,6 +1619,14 @@ export class RoomsRaw extends BaseRaw<IRoom> implements IRoomsModel {
 		return this.updateOne(query, update);
 	}
 
+	resetLastMessageAndMsgCountByIds(rids: string[]): Promise<UpdateResult> {
+		if (!rids.length) {
+			return Promise.resolve({ acknowledged: true, matchedCount: 0, modifiedCount: 0, upsertedCount: 0, upsertedId: null });
+		}
+
+		return this.updateMany({ _id: { $in: rids } }, { $set: { msgs: 0 }, $unset: { lastMessage: 1 } });
+	}
+
 	replaceUsername(previousUsername: IUser['username'], username: IUser['username']): Promise<Document | UpdateResult> {
 		const query: Filter<IRoom> = { usernames: previousUsername };
 

@@ -136,6 +136,8 @@ export interface IBaseModel<
 		options?: DeleteOptions & { onTrash?: (record: ResultFields<T, C>) => void; bulkTrash?: boolean },
 	): Promise<DeleteResult>;
 
+	trashDeleteMany(filter?: Filter<TDeleted>, options?: DeleteOptions): Promise<DeleteResult>;
+
 	// Trash
 	trashFind<P extends TDeleted>(
 		query: Filter<TDeleted>,

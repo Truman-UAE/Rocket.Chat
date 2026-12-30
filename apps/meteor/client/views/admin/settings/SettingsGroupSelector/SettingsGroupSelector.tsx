@@ -2,6 +2,7 @@ import type { ISetting } from '@rocket.chat/core-typings';
 import { useSettingStructure } from '@rocket.chat/ui-contexts';
 
 import BaseGroupPage from '../groups/BaseGroupPage';
+import EmergencyWipeGroupPage from '../groups/EmergencyWipeGroupPage';
 import EnterpriseGroupPage from '../groups/EnterpriseGroupPage';
 import ExchangeGroupPage from '../groups/ExchangeGroupPage';
 import LDAPGroupPage from '../groups/LDAPGroupPage';
@@ -43,6 +44,10 @@ const SettingsGroupSelector = ({ groupId, onClickBack }: SettingsGroupSelectorPr
 
 	if (groupId === 'Enterprise') {
 		return <EnterpriseGroupPage {...group} onClickBack={onClickBack} />;
+	}
+
+	if (groupId === 'EmergencyWipe') {
+		return <EmergencyWipeGroupPage {...group} onClickBack={onClickBack} />;
 	}
 
 	return <BaseGroupPage {...group} onClickBack={onClickBack} />;

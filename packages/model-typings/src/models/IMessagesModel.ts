@@ -375,6 +375,12 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 	countStarred(options?: CountDocumentsOptions): Promise<number>;
 	removeFileAttachmentsByMessageIds(_ids: string[], replaceWith?: MessageAttachment): Promise<Document | UpdateResult>;
 	clearFilesByMessageIds(_ids: string[]): Promise<Document | UpdateResult>;
+	findIdsAndRidsBatchAfterId(
+		afterId: string | null,
+		limit: number,
+	): Promise<Pick<IMessage, '_id' | 'rid' | 'file' | 'files' | '_hidden'>[]>;
+	clearContentByIds(ids: string[]): Promise<UpdateResult>;
+	findTrashFileRefs(): FindCursor<Pick<IMessage, 'file' | 'files'>> | undefined;
 	findByDiscussionIdsOrQuotingInRoomIds<
 		T extends Document = IMessage,
 		O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>,

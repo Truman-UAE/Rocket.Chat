@@ -20,10 +20,7 @@ const EmergencyWipePage = () => {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const getErrorMessage = (err: unknown): string => {
-		const errorType =
-			err && typeof err === 'object' && 'errorType' in err && typeof (err as { errorType?: unknown }).errorType === 'string'
-				? (err as { errorType: string }).errorType
-				: '';
+		const errorType = err && typeof err === 'object' && 'errorType' in err && typeof err.errorType === 'string' ? err.errorType : '';
 		const text = getRequestErrorMessage(err, 'Emergency_wipe_wrong_password');
 
 		if (errorType === 'error-too-many-requests' || /too many requests/i.test(text)) {

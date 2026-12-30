@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import ContentColumn from '../../components/ContentColumn';
+import { getErrorMessage as getRequestErrorMessage } from '../../lib/errorHandling';
 
 const EmergencyWipePage = () => {
 	const { t } = useTranslation();
@@ -19,24 +20,26 @@ const EmergencyWipePage = () => {
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const getErrorMessage = (err: unknown): string => {
-		if (err && typeof err === 'object' && 'errorType' in err) {
-			const errorType = String((err as { errorType?: unknown }).errorType);
-			if (errorType === 'error-emergency-wipe-invalid-password') {
-				return t('Emergency_wipe_wrong_password');
-			}
-			if (errorType === 'error-emergency-wipe-not-configured') {
-				return t('Emergency_wipe_not_configured');
-			}
-			if (errorType === 'error-too-many-requests') {
-				return t('Emergency_wipe_locked_out');
-			}
+		const errorType =
+			err && typeof err === 'object' && 'errorType' in err && typeof (err as { errorType?: unknown }).errorType === 'string'
+				? (err as { errorType: string }).errorType
+				: '';
+		const text = getRequestErrorMessage(err, 'Emergency_wipe_wrong_password');
+
+		if (errorType === 'error-too-many-requests' || /too many requests/i.test(text)) {
+			return t('Emergency_wipe_locked_out');
+		}
+		if (errorType === 'error-emergency-wipe-not-configured') {
+			return t('Emergency_wipe_not_configured');
+		}
+		if (errorType === 'error-emergency-wipe-invalid-password' || /invalid emergency wipe password/i.test(text)) {
+			return t('Emergency_wipe_wrong_password');
+		}
+		if (/emergency wipe is disabled/i.test(text)) {
+			return t('Emergency_wipe_disabled');
 		}
 
-		if (err instanceof Error && err.message) {
-			return err.message;
-		}
-
-		return t('Emergency_wipe_wrong_password');
+		return text || t('Emergency_wipe_wrong_password');
 	};
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {

@@ -3,6 +3,8 @@ import { useEndpoint } from '@rocket.chat/ui-contexts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { getErrorMessage } from '../../../../lib/errorHandling';
+
 function EmergencyWipePasswordForm() {
 	const { t } = useTranslation();
 	const savePassword = useEndpoint('POST', '/v1/emergency-wipe/password');
@@ -34,7 +36,7 @@ function EmergencyWipePasswordForm() {
 			setConfirmation('');
 			setSaved(true);
 		} catch (err) {
-			setError(err instanceof Error && err.message ? err.message : String(err));
+			setError(getErrorMessage(err, 'Error'));
 		} finally {
 			setIsSubmitting(false);
 		}

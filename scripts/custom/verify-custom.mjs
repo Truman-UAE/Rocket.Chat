@@ -5,15 +5,16 @@
 // Exits 1 if any check fails.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const REQ_DIR = 'docs/custom/requirements';
 const REQUIRED_HEADINGS = ['Intent', 'Done', 'Boundary', 'Verification'];
 const EE_PATH_RE = /^(?:ee|apps\/meteor\/ee)\//;
 const E2E_CUSTOM_RE = /^apps\/meteor\/tests\/e2e\/custom\/.+\.spec\.ts$/;
 const SERVER_OR_MODEL_RE = /^(?:apps\/meteor\/server\/|packages\/models\/src\/models\/)/;
+const TEST_FILE_RE = /\.(?:test|spec)\.ts$/;
 
 export const checkReqDocs = (root) => {
 	const errors = [];
@@ -68,10 +69,10 @@ export const checkCustomTests = (root, { changedFiles, addedFiles }) => {
 		}
 	}
 
-	const touchedServer = changedFiles.filter((f) => SERVER_OR_MODEL_RE.test(f));
-	const touchedTest = changedFiles.some((f) => f.endsWith('.test.ts') || E2E_CUSTOM_RE.test(f));
+	const touchedServer = changedFiles.filter((f) => SERVER_OR_MODEL_RE.test(f) && !TEST_FILE_RE.test(f));
+	const touchedTest = changedFiles.some((f) => TEST_FILE_RE.test(f));
 	if (touchedServer.length > 0 && !touchedTest) {
-		errors.push(`server/model changes without a *.test.ts or custom e2e spec change: ${touchedServer.join(', ')}`);
+		errors.push(`server/model changes without a *.test.ts / *.spec.ts change: ${touchedServer.join(', ')}`);
 	}
 
 	return { ok: errors.length === 0, errors };
@@ -90,7 +91,7 @@ export const getChangedFiles = (root, base) => {
 };
 
 export const hasAllowEeMarker = (root, base, prBody = '') => {
-	const messages = git(root, ['log', '--format=%B', `${base}...HEAD`]);
+	const messages = git(root, ['log', '--format=%B', `${base}..HEAD`]);
 	return /\[allow-ee\]/i.test(`${messages}\n${prBody}`);
 };
 
@@ -102,7 +103,7 @@ const parseArgs = (argv) => {
 		else if (arg === '--skip-test-check') options.skipTestCheck = true;
 		else if (arg === '--base' || arg.startsWith('--base=')) {
 			options.base = arg === '--base' ? argv[++i] : arg.slice('--base='.length);
-			if (!options.base) throw new Error('--base requires a non-empty ref');
+			if (!options.base || options.base.startsWith('-')) throw new Error('--base requires a non-empty ref');
 		} else throw new Error(`unknown argument: ${arg}`);
 	}
 	return options;
@@ -156,6 +157,6 @@ const main = (argv) => {
 	}
 };
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	main(process.argv.slice(2));
 }

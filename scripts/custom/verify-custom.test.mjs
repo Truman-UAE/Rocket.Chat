@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -136,6 +136,14 @@ test('custom-tests requires a test change when server or model code changes', ()
 	);
 	assert.equal(
 		checkCustomTests(root, {
+			changedFiles: ['packages/models/src/models/Rooms.ts', 'packages/models/src/models/Rooms.spec.ts'],
+			addedFiles: [],
+		}).ok,
+		true,
+	);
+	assert.equal(checkCustomTests(root, { changedFiles: ['packages/models/src/models/Rooms.spec.ts'], addedFiles: [] }).ok, true);
+	assert.equal(
+		checkCustomTests(root, {
 			changedFiles: ['packages/models/src/models/Rooms.ts', 'apps/meteor/tests/e2e/custom/x.spec.ts'],
 			addedFiles: [],
 		}).ok,
@@ -147,12 +155,14 @@ const gitFixture = () => {
 	const root = fixture({});
 	const env = {
 		...process.env,
+		GIT_CONFIG_GLOBAL: '/dev/null',
+		GIT_CONFIG_NOSYSTEM: '1',
 		GIT_AUTHOR_NAME: 'Test',
 		GIT_AUTHOR_EMAIL: 'test@example.com',
 		GIT_COMMITTER_NAME: 'Test',
 		GIT_COMMITTER_EMAIL: 'test@example.com',
 	};
-	const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', env });
+	const git = (...args) => execFileSync('git', ['-C', root, '-c', 'commit.gpgsign=false', ...args], { encoding: 'utf8', env });
 	git('init', '-b', 'main');
 	write(root, `${REQ_DIR}/README.md`, '# Custom requirements\n\n- [REQ-001](REQ-001.md)\n');
 	write(root, `${REQ_DIR}/REQ-001.md`, reqDoc('REQ-001'));
@@ -168,7 +178,11 @@ const gitFixture = () => {
 			git('commit', '-m', message);
 		},
 		run: (args = [], extraEnv = {}) =>
-			spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...extraEnv } }),
+			spawnSync(process.execPath, [SCRIPT, ...args], {
+				cwd: root,
+				encoding: 'utf8',
+				env: { ...process.env, PR_BODY: '', ...extraEnv },
+			}),
 	};
 };
 
@@ -215,11 +229,35 @@ test('cli: empty or missing --base fails instead of passing vacuously', () => {
 	const repo = gitFixture();
 	write(repo.root, 'ee/x.ts', 'export {};\n');
 	repo.commit('ee');
-	for (const args of [['--base='], ['--base']]) {
+	for (const args of [['--base='], ['--base'], ['--base', '--allow-ee']]) {
 		const result = repo.run(args);
 		assert.equal(result.status, 1);
 		assert.match(result.stdout, /FAIL args: --base requires a non-empty ref/);
 	}
+});
+
+test('cli: [allow-ee] on the base branch does not leak into feature commits', () => {
+	const repo = gitFixture();
+	repo.git('checkout', 'main');
+	write(repo.root, 'docs/note.md', 'x\n');
+	repo.commit('other PR [allow-ee]');
+	repo.git('checkout', 'feat');
+	write(repo.root, 'ee/x.ts', 'export {};\n');
+	repo.commit('touch ee');
+	const result = repo.run();
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x\.ts/);
+});
+
+test('cli: script invoked through a symlink still runs', () => {
+	const repo = gitFixture();
+	const link = join(repo.root, 'verify-link.mjs');
+	symlinkSync(SCRIPT, link);
+	write(repo.root, 'ee/x.ts', 'export {};\n');
+	repo.commit('touch ee');
+	const result = spawnSync(process.execPath, [link], { cwd: repo.root, encoding: 'utf8', env: { ...process.env, PR_BODY: '' } });
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x\.ts/);
 });
 
 test('cli: added custom e2e spec must contain a test', () => {

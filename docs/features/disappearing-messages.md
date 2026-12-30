@@ -17,3 +17,5 @@ Per-room timed deletion of messages, distinct from the built-in retention policy
 - The edit-room control is shown for public channels and private groups (`c`/`p`) only. The server-side behavior works for any room carrying `disappearing.ttlDays`.
 - Expired messages stay in `rocketchat__trash` for 30 days; they are not purged early.
 - If retention policy and disappearing messages are both active, whichever deletes a message first wins; retention's pinned/thread settings are unaffected.
+- Expired message deletion does not update thread counts, refresh discussion metadata, or run `afterDeleteMessage` hooks.
+- Uploaded files and attachments are intentionally kept per the REQ-001 decision.

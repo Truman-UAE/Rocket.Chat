@@ -34,21 +34,38 @@ export function computeEmergencyWipeLockout({
 	return { locked: true, retryAfterSeconds: Math.ceil(remainingMs / 1000) };
 }
 
+export function mostRestrictiveLockout(...lockouts: EmergencyWipeLockout[]): EmergencyWipeLockout {
+	return lockouts.reduce<EmergencyWipeLockout>(
+		(selected, current) =>
+			current.locked && (!selected.locked || current.retryAfterSeconds > selected.retryAfterSeconds) ? current : selected,
+		{ locked: false, retryAfterSeconds: 0 },
+	);
+}
+
 export async function getEmergencyWipeLockout(ip: string, now: Date): Promise<EmergencyWipeLockout> {
 	const windowStart = new Date(now.getTime() - EMERGENCY_WIPE_FAILURE_WINDOW_MS);
 	const lastSuccess = await ServerEvents.findLastEventByType('emergency-wipe.performed');
 	const since = lastSuccess && lastSuccess.ts > windowStart ? lastSuccess.ts : windowStart;
 
-	const [failedAttempts, lastFailed] = await Promise.all([
+	const [failedAttempts, lastFailed, globalFailedAttempts, lastGlobalFailed] = await Promise.all([
 		ServerEvents.countEventsByTypeAndIpSince('emergency-wipe.failed', ip, since),
 		ServerEvents.findLastEventByTypeAndIp('emergency-wipe.failed', ip),
+		ServerEvents.countEventsByTypeSince('emergency-wipe.failed', since),
+		ServerEvents.findLastEventByType('emergency-wipe.failed'),
 	]);
 
-	return computeEmergencyWipeLockout({
-		failedAttempts,
-		lastFailedAt: lastFailed?.ts ?? null,
-		now,
-	});
+	return mostRestrictiveLockout(
+		computeEmergencyWipeLockout({
+			failedAttempts,
+			lastFailedAt: lastFailed?.ts ?? null,
+			now,
+		}),
+		computeEmergencyWipeLockout({
+			failedAttempts: globalFailedAttempts,
+			lastFailedAt: lastGlobalFailed?.ts ?? null,
+			now,
+		}),
+	);
 }
 
 export async function recordEmergencyWipeFailure({ ip, useragent }: { ip: string; useragent: string }): Promise<void> {

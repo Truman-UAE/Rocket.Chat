@@ -486,7 +486,7 @@ const RoomsSaveRoomSettingsSchema = {
 			nullable: true,
 			enum: [null, ...DISAPPEARING_MESSAGE_TTL_DAYS],
 			description:
-				'Number of days after which messages sent in the room are deleted. Set to null to disable. Allowed values: 1, 3, 7, 14, 30, 180, 365.',
+				'Number of days after which all messages in the room are deleted; repeats on the same interval while enabled. Set to null to disable. Allowed values: 1, 3, 7, 14, 30, 180, 365.',
 		},
 	},
 	required: ['rid'],

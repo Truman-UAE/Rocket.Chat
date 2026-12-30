@@ -99,6 +99,7 @@ export const IRoomSchema = z.object({
 	disappearing: z
 		.object({
 			ttlDays: z.number().optional(),
+			nextClearAt: TimestampSchema.optional(),
 		})
 		.optional(),
 

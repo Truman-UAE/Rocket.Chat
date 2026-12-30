@@ -1,7 +1,7 @@
 import { Logger } from '@rocket.chat/logger';
 
 import { settings } from '../../../settings';
-import { removeExpiredMessages } from './removeExpiredMessages';
+import { clearDueRooms } from './clearDueRooms';
 
 const logger = new Logger('DisappearingMessages');
 
@@ -18,9 +18,9 @@ async function run(): Promise<void> {
 
 	running = true;
 	try {
-		await removeExpiredMessages();
+		await clearDueRooms();
 	} catch (err) {
-		logger.error({ msg: 'Failed to remove expired messages', err });
+		logger.error({ msg: 'Failed to clear rooms with disappearing messages', err });
 	} finally {
 		running = false;
 	}

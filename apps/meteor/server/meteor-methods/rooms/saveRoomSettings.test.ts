@@ -79,7 +79,7 @@ const roomWrites = {
 	saveRetentionFilesOnlyById: sandbox.stub(),
 	saveRetentionIgnoreThreadsById: sandbox.stub(),
 	saveRetentionOverrideGlobalById: sandbox.stub(),
-	saveDisappearingTtlDaysById: sandbox.stub(),
+	saveDisappearingById: sandbox.stub(),
 	saveFavoriteById: sandbox.stub(),
 };
 
@@ -196,10 +196,63 @@ describe('saveRoomSettings', () => {
 	});
 
 	describe('saving', () => {
-		it('should save the disappearing messages TTL with only edit-room permission', async () => {
+		it('should save the disappearing messages TTL and next clear time with only edit-room permission', async () => {
+			const before = Date.now();
+
 			await saveRoomSettings(userId, rid, { disappearingTtlDays: 7 });
 
-			expect(roomWrites.saveDisappearingTtlDaysById.calledOnceWith(rid, 7)).to.be.true;
+			expect(roomWrites.saveDisappearingById.calledOnce).to.be.true;
+			const [calledRid, disappearing] = roomWrites.saveDisappearingById.firstCall.args;
+			expect(calledRid).to.equal(rid);
+			expect(disappearing.ttlDays).to.equal(7);
+			expect(disappearing.nextClearAt).to.be.instanceOf(Date);
+			expect(disappearing.nextClearAt.getTime()).to.be.within(before + 7 * 86400000, Date.now() + 7 * 86400000);
+		});
+
+		it('should keep the current disappearing clear time when the TTL did not change', async () => {
+			givenRoom({ disappearing: { ttlDays: 7, nextClearAt: new Date('2026-02-01T00:00:00.000Z') } });
+
+			await saveRoomSettings(userId, rid, { disappearingTtlDays: 7 });
+
+			expect(roomWrites.saveDisappearingById.called).to.be.false;
+		});
+
+		it('should schedule a legacy room that has a TTL but no clear time', async () => {
+			const before = Date.now();
+			givenRoom({ disappearing: { ttlDays: 7 } });
+
+			await saveRoomSettings(userId, rid, { disappearingTtlDays: 7 });
+
+			expect(roomWrites.saveDisappearingById.calledOnce).to.be.true;
+			const [, disappearing] = roomWrites.saveDisappearingById.firstCall.args;
+			expect(disappearing.ttlDays).to.equal(7);
+			expect(disappearing.nextClearAt.getTime()).to.be.within(before + 7 * 86400000, Date.now() + 7 * 86400000);
+		});
+
+		it('should reset the disappearing clear time from now when the TTL changes', async () => {
+			const before = Date.now();
+			givenRoom({ disappearing: { ttlDays: 1, nextClearAt: new Date('2026-01-02T00:00:00.000Z') } });
+
+			await saveRoomSettings(userId, rid, { disappearingTtlDays: 3 });
+
+			expect(roomWrites.saveDisappearingById.calledOnce).to.be.true;
+			const [, disappearing] = roomWrites.saveDisappearingById.firstCall.args;
+			expect(disappearing.ttlDays).to.equal(3);
+			expect(disappearing.nextClearAt.getTime()).to.be.within(before + 3 * 86400000, Date.now() + 3 * 86400000);
+		});
+
+		it('should unset disappearing messages when the TTL is turned off', async () => {
+			givenRoom({ disappearing: { ttlDays: 7, nextClearAt: new Date('2026-02-01T00:00:00.000Z') } });
+
+			await saveRoomSettings(userId, rid, { disappearingTtlDays: null });
+
+			expect(roomWrites.saveDisappearingById.calledOnceWithExactly(rid, null)).to.be.true;
+		});
+
+		it('should not save disappearing messages when turning off a room without one', async () => {
+			await saveRoomSettings(userId, rid, { disappearingTtlDays: null });
+
+			expect(roomWrites.saveDisappearingById.called).to.be.false;
 		});
 
 		it('should accept one setting by name, post a system message and tell clients the room changed', async () => {

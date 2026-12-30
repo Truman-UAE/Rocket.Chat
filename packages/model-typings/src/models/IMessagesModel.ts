@@ -119,7 +119,7 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 
 	setFederationEventIdById(_id: string, federationEventId: string): Promise<void>;
 
-	removeByRoomId(roomId: IRoom['_id']): Promise<DeleteResult>;
+	removeByRoomId(roomId: IRoom['_id'], onTrash?: (message: IMessage) => void): Promise<DeleteResult>;
 
 	findVisibleByRoomIdNotContainingTypesBeforeTs<
 		T extends Document = IMessage,
@@ -271,11 +271,6 @@ export interface IMessagesModel extends IBaseModel<IMessage> {
 
 	setUrlsById(_id: string, urls: NonNullable<IMessage['urls']>): Promise<UpdateResult>;
 	getLastVisibleUserMessageSentByRoomId(rid: string, messageId?: string): Promise<IMessage | null>;
-	findExpiredByExpiresAt<T extends Document = IMessage, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
-		now: Date,
-		options?: O,
-	): FindCursor<DocumentWithProjection<T, O>>;
-	removeByIds(ids: IMessage['_id'][], onTrash?: (message: IMessage) => void): Promise<DeleteResult>;
 
 	findOneBySlackTs(slackTs: Date): Promise<IMessage | null>;
 

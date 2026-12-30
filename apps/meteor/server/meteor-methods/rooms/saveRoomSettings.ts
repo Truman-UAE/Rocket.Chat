@@ -23,6 +23,8 @@ import { saveRoomTopic } from '../../lib/rooms/settings/saveRoomTopic';
 import { saveRoomType } from '../../lib/rooms/settings/saveRoomType';
 import { settings } from '../../settings';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 type RoomSettings = {
 	roomAvatar: string;
 	featured: boolean;
@@ -360,8 +362,21 @@ const settingSavers: RoomSettingsSavers = {
 	async retentionOverrideGlobal({ value, rid }) {
 		await Rooms.saveRetentionOverrideGlobalById(rid, value);
 	},
-	async disappearingTtlDays({ value, rid }) {
-		await Rooms.saveDisappearingTtlDaysById(rid, value);
+	async disappearingTtlDays({ value, rid, room }) {
+		const currentTtlDays = room.disappearing?.ttlDays ?? null;
+		if (value === currentTtlDays && (value == null || room.disappearing?.nextClearAt)) {
+			return;
+		}
+
+		await Rooms.saveDisappearingById(
+			rid,
+			value == null || value <= 0
+				? null
+				: {
+						ttlDays: value,
+						nextClearAt: new Date(Date.now() + value * DAY_MS),
+					},
+		);
 	},
 	async encrypted({ value, room, rid, user }) {
 		await saveRoomEncrypted(rid, value, user, Boolean(room.encrypted) !== Boolean(value));

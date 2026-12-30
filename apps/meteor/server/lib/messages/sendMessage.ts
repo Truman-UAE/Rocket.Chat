@@ -1,7 +1,7 @@
 import { AppEvents, Apps } from '@rocket.chat/apps';
 import { Message } from '@rocket.chat/core-services';
 import type { IMessage, IRoom } from '@rocket.chat/core-typings';
-import { Messages, Rooms } from '@rocket.chat/models';
+import { Messages } from '@rocket.chat/models';
 import { isAbsoluteURL, isRecord } from '@rocket.chat/tools';
 
 import { isRelativeURL } from '../../../lib/utils/isRelativeURL';
@@ -193,20 +193,6 @@ export function prepareMessageObject(
 	}
 }
 
-async function getDisappearingTtlDays(room: Partial<Pick<IRoom, '_id' | 'msgs' | 'disappearing'>> | undefined): Promise<number> {
-	if (settings.get<boolean>('Custom_DisappearingMessages_Enabled') === false) {
-		return 0;
-	}
-
-	let ttlDays = Number(room?.disappearing?.ttlDays);
-	if (!Number.isFinite(ttlDays) && room?._id && typeof room.msgs !== 'number') {
-		const roomWithTtl = await Rooms.findOneById(room._id, { projection: { disappearing: 1 } });
-		ttlDays = Number(roomWithTtl?.disappearing?.ttlDays);
-	}
-
-	return Number.isFinite(ttlDays) && ttlDays > 0 ? ttlDays : 0;
-}
-
 /**
  * Validates and sends the message object. This function does not verify the Message_MaxAllowedSize settings.
  * Caller of the function should verify the Message_MaxAllowedSize if needed.
@@ -271,10 +257,6 @@ export const sendMessage = async function (user: any, message: any, room: any, o
 		const messageAlreadyExists = message._id && (await Messages.findOneById(message._id, { projection: { _id: 1 } }));
 		if (messageAlreadyExists) {
 			return;
-		}
-		const ttlDays = await getDisappearingTtlDays(room);
-		if (ttlDays > 0) {
-			message.expiresAt = new Date(new Date(message.ts).getTime() + ttlDays * 24 * 60 * 60 * 1000);
 		}
 		const { insertedId } = await Messages.insertOne(message);
 		message._id = insertedId;

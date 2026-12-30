@@ -122,6 +122,10 @@ export class RoomsRaw extends BaseRaw<IRoom> implements IRoomsModel {
 				key: { teamMain: 1 },
 				sparse: true,
 			},
+			{
+				key: { 'disappearing.nextClearAt': 1 },
+				sparse: true,
+			},
 		];
 	}
 
@@ -1895,11 +1899,36 @@ export class RoomsRaw extends BaseRaw<IRoom> implements IRoomsModel {
 		return this.updateOne(query, update);
 	}
 
-	saveDisappearingTtlDaysById(_id: IRoom['_id'], value: number | null): Promise<UpdateResult> {
+	findRoomsWithDisappearingDue<T extends Document = IRoom, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
+		now: Date,
+		options?: O,
+	): FindCursor<DocumentWithProjection<T, O>> {
+		const query: Filter<IRoom> = {
+			'disappearing.ttlDays': { $gt: 0 },
+			'disappearing.nextClearAt': { $lte: now },
+		};
+
+		return this.find<T, O>(query, options);
+	}
+
+	saveDisappearingById(_id: IRoom['_id'], disappearing: { ttlDays: number; nextClearAt: Date } | null): Promise<UpdateResult> {
 		const query: Filter<IRoom> = { _id };
 
-		const update: UpdateFilter<IRoom> =
-			value == null ? { $unset: { 'disappearing.ttlDays': true } } : { $set: { 'disappearing.ttlDays': value } };
+		const update: UpdateFilter<IRoom> = disappearing
+			? { $set: { 'disappearing.ttlDays': disappearing.ttlDays, 'disappearing.nextClearAt': disappearing.nextClearAt } }
+			: { $unset: { disappearing: true } };
+
+		return this.updateOne(query, update);
+	}
+
+	setDisappearingNextClearAtById(_id: IRoom['_id'], previousNextClearAt: Date, nextClearAt: Date): Promise<UpdateResult> {
+		const query: Filter<IRoom> = { _id, 'disappearing.nextClearAt': previousNextClearAt };
+
+		const update: UpdateFilter<IRoom> = {
+			$set: {
+				'disappearing.nextClearAt': nextClearAt,
+			},
+		};
 
 		return this.updateOne(query, update);
 	}

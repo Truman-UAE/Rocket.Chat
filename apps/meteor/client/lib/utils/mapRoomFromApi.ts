@@ -9,6 +9,7 @@ export const mapRoomFromApi = ({
 	lastMessage,
 	webRtcCallStartTime,
 	usersWaitingForE2EKeys,
+	disappearing,
 	...room
 }: Serialized<IRoom>): IRoom => ({
 	...room,
@@ -19,5 +20,11 @@ export const mapRoomFromApi = ({
 	...(webRtcCallStartTime && { webRtcCallStartTime: new Date(webRtcCallStartTime) }),
 	...(usersWaitingForE2EKeys && {
 		usersWaitingForE2EKeys: usersWaitingForE2EKeys.map((user) => ({ ...user, ts: new Date(user.ts) })),
+	}),
+	...(disappearing && {
+		disappearing: {
+			ttlDays: disappearing.ttlDays,
+			...(disappearing.nextClearAt && { nextClearAt: new Date(disappearing.nextClearAt) }),
+		},
 	}),
 });

@@ -454,7 +454,12 @@ export interface IRoomsModel extends IBaseModel<IRoom> {
 	saveRetentionIgnoreThreadsById(rid: string, retentionIgnoreThreads: boolean): Promise<UpdateResult>;
 	saveRetentionFilesOnlyById(rid: string, retentionFilesOnly: boolean): Promise<UpdateResult>;
 	saveRetentionOverrideGlobalById(rid: string, retentionOverrideGlobal: boolean): Promise<UpdateResult>;
-	saveDisappearingTtlDaysById(rid: string, ttlDays: number | null): Promise<UpdateResult>;
+	findRoomsWithDisappearingDue<T extends Document = IRoom, O extends FindOptionsWithProjection<T> = FindOptionsWithProjection<T>>(
+		now: Date,
+		options?: O,
+	): FindCursor<DocumentWithProjection<T, O>>;
+	saveDisappearingById(rid: string, disappearing: { ttlDays: number; nextClearAt: Date } | null): Promise<UpdateResult>;
+	setDisappearingNextClearAtById(rid: string, previousNextClearAt: Date, nextClearAt: Date): Promise<UpdateResult>;
 	saveEncryptedById(rid: string, encrypted: boolean): Promise<UpdateResult>;
 	updateGroupDMsRemovingUsernamesByUsername(username: string, userId: string): Promise<UpdateResult | Document>;
 	createWithIdTypeAndNameIfNotExists(id: string, type: IRoom['t'], name: string, extraData?: Partial<IRoom>): Promise<UpdateResult>;

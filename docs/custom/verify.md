@@ -13,6 +13,12 @@
 export PATH="$HOME/.meteor:/Users/trucemad/.local/share/fnm/node-versions/v26.15.1/installation/bin:$PATH"
 ```
 
+## Node mặc định của máy (sửa 2026-12-30)
+
+Nguyên nhân Orca setup hook fail `node v22.22.3 does not satisfy >=26.15.0 <27`: `~/.hermes/node/bin/node` (v22) đứng đầu PATH trong `~/.zshrc`.
+Đã sửa: `fnm default 26.15.1`; `~/.hermes/node/bin/node` -> symlink tới Node 26.15.1 (bản cũ giữ ở `node.v22.22.3.bak`); `~/.local/bin/node` trỏ theo cùng symlink.
+Kiểm tra: `zsh -lic 'node -v; yarn -v'` -> `v26.15.1` + `4.18.1`. Nếu shell cũ vẫn thấy v22, mở shell mới hoặc export PATH `$HOME/.meteor:/Users/trucemad/.local/share/fnm/node-versions/v26.15.1/installation/bin:$PATH`.
+
 ## Thời gian đo được
 
 | Bước | Lệnh | Thời gian |

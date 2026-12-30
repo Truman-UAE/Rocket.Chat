@@ -10,19 +10,22 @@ The password is stored as a bcrypt hash+salt in the hidden setting `Custom_Emerg
 `Custom_EmergencyWipe_Enabled` gates both the screen and the endpoint. Admin setup lives in
 `/admin/settings/EmergencyWipe`. The trigger endpoint is unauthenticated (the password is the auth) and
 records `emergency-wipe.performed` in `ServerEvents` with actor, ip, user-agent and counts. Every attempt
-is recorded before verification and wrong passwords are rate limited per IP and workspace-wide with
-exponential backoff; a locked-out caller with the correct password can still wipe. Wipe is batched,
-idempotent and safe to retry. Requirement and decisions: [`REQ-003.md`](../custom/requirements/REQ-003.md).
+is recorded before verification, a global budget caps bcrypt verifications at 20 per rolling minute, and
+wrong passwords are rate limited per IP and workspace-wide with exponential backoff; a locked-out caller
+with the correct password can still wipe while the budget allows. Wipe is batched, idempotent and safe to
+retry. Requirement and decisions: [`REQ-003.md`](../custom/requirements/REQ-003.md).
 
 ## Gaps
 
-- Every attempt is recorded in `ServerEvents` before bcrypt verification, so concurrent requests count
-  toward the threshold, but the threshold is read after verification: a burst can still spend more than
-  five bcrypt comparisons before receiving 429 (bounded by the 10/min route limiter). A correct password
-  bypasses the lockout, so the workspace-wide lockout cannot deny the real caller.
+- Every attempt is recorded in `ServerEvents` before verification and a global budget rejects requests
+  with 429 before bcrypt once more than 20 `emergency-wipe.attempt` events fall in the last minute. This
+  bounds guessing regardless of IP or header spoofing, but an attacker sending more than 20 attempts/min
+  can delay a correct caller by up to 60 seconds (a short, bounded denial of service). A correct password
+  still bypasses the exponential lockout while the budget allows.
 - The per-IP key comes from `requestIp`: with `HTTP_FORWARDED_COUNT=0` it uses the socket address, and
-  with proxies configured it uses the trusted `X-Forwarded-For` hop before falling back to `X-Real-IP`.
-  A direct deployment that leaves `HTTP_FORWARDED_COUNT` at its default (1) still accepts client headers.
+  with proxies configured it uses the trusted `X-Forwarded-For` hop (empty hops ignored) before falling
+  back to `X-Real-IP`. A direct deployment that leaves `HTTP_FORWARDED_COUNT` at its default (1) still
+  accepts client headers; the global verification budget caps guesses in that case.
 - The message cursor walks `_id` (a random id, not insertion order), so a message inserted during a wipe
   can be missed and remain visible after room counters were reset.
 - Wipe is synchronous inside the HTTP request; very large workspaces can exceed client/HTTP timeouts.

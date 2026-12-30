@@ -48,6 +48,15 @@ export class EditRoomFlexTab extends FlexTab {
 		return this.root.locator('label', { hasText: 'Automatically prune old messages' });
 	}
 
+	get selectDisappearingMessages(): Locator {
+		return this.root.getByRole('combobox', { name: 'Disappearing messages', exact: true });
+	}
+
+	async selectDisappearingMessagesTtl(optionName: string): Promise<void> {
+		await this.selectDisappearingMessages.click();
+		await this.root.page().getByRole('listbox').last().getByRole('option', { name: optionName, exact: true }).click();
+	}
+
 	get checkboxOverrideGlobalRetention(): Locator {
 		return this.root.locator('label', { hasText: 'Override global retention policy' });
 	}

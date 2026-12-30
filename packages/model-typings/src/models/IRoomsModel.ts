@@ -453,6 +453,7 @@ export interface IRoomsModel extends IBaseModel<IRoom> {
 	saveRetentionIgnoreThreadsById(rid: string, retentionIgnoreThreads: boolean): Promise<UpdateResult>;
 	saveRetentionFilesOnlyById(rid: string, retentionFilesOnly: boolean): Promise<UpdateResult>;
 	saveRetentionOverrideGlobalById(rid: string, retentionOverrideGlobal: boolean): Promise<UpdateResult>;
+	saveDisappearingTtlDaysById(rid: string, ttlDays: number | null): Promise<UpdateResult>;
 	saveEncryptedById(rid: string, encrypted: boolean): Promise<UpdateResult>;
 	updateGroupDMsRemovingUsernamesByUsername(username: string, userId: string): Promise<UpdateResult | Document>;
 	createWithIdTypeAndNameIfNotExists(id: string, type: IRoom['t'], name: string, extraData?: Partial<IRoom>): Promise<UpdateResult>;

@@ -511,4 +511,13 @@ export const createMessageSettings = () =>
 				],
 			},
 		);
+
+		await this.section('Disappearing Messages', async function () {
+			await this.add('Custom_DisappearingMessages_Enabled', true, {
+				type: 'boolean',
+				public: true,
+				i18nLabel: 'Custom_DisappearingMessages_Enabled',
+				i18nDescription: 'Custom_DisappearingMessages_Enabled_Description',
+			});
+		});
 	});

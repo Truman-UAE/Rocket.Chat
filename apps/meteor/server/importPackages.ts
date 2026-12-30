@@ -47,6 +47,7 @@ import './bridges/nextcloud';
 import './lib/auth/oauth2-server';
 import './lib/notifications/push-config';
 import './lib/rooms/retention';
+import './lib/rooms/disappearing';
 import './bridges/slack';
 import './slashcommands/archiveroom';
 import './slashcommands/asciiarts';

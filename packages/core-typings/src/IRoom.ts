@@ -96,6 +96,11 @@ export const IRoomSchema = z.object({
 	archived: z.boolean().optional(),
 	description: z.string().optional(),
 	e2eKeyId: z.string().optional(),
+	disappearing: z
+		.object({
+			ttlDays: z.number().optional(),
+		})
+		.optional(),
 
 	/* @deprecated */
 	federated: z.boolean().optional(),
@@ -478,6 +483,10 @@ export type IRoomAdmin = z.infer<typeof IRoomAdminSchema>;
 export type IRoomAbacRedaction = { abacAttributesRedacted?: boolean };
 
 export type IRoomAdminWithAbacRedaction = IRoomAdmin & IRoomAbacRedaction;
+
+export const DISAPPEARING_MESSAGE_TTL_DAYS = [1, 3, 7, 14, 30, 180, 365] as const;
+
+export type DisappearingMessageTtlDays = (typeof DISAPPEARING_MESSAGE_TTL_DAYS)[number];
 
 export interface IRoomWithRetentionPolicy extends IRoom {
 	retention: {

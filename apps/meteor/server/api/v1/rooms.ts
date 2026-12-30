@@ -1966,6 +1966,7 @@ Permission required: \`edit-room\`
 ### Changelog
 | Version | Description |
 | ------- | ------------|
+| 9.3.0   | Added the \`disappearingTtlDays\` parameter to set the room's disappearing messages TTL. |
 | 8.5.0   | Added ABAC guardrails: announcement, topic, description, default flag, and conversion to public are blocked on ABAC-managed rooms. |
 | 3.13.0  | Added       |`,
 		examples: {

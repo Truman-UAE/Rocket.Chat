@@ -43,6 +43,7 @@ type RoomSettings = {
 	retentionFilesOnly: boolean;
 	retentionIgnoreThreads: boolean;
 	retentionOverrideGlobal: boolean;
+	disappearingTtlDays: number | null;
 	encrypted: boolean;
 	favorite: {
 		favorite: boolean;
@@ -359,6 +360,9 @@ const settingSavers: RoomSettingsSavers = {
 	async retentionOverrideGlobal({ value, rid }) {
 		await Rooms.saveRetentionOverrideGlobalById(rid, value);
 	},
+	async disappearingTtlDays({ value, rid }) {
+		await Rooms.saveDisappearingTtlDaysById(rid, value);
+	},
 	async encrypted({ value, room, rid, user }) {
 		await saveRoomEncrypted(rid, value, user, Boolean(room.encrypted) !== Boolean(value));
 	},
@@ -390,6 +394,7 @@ const fields: (keyof RoomSettings)[] = [
 	'retentionFilesOnly',
 	'retentionIgnoreThreads',
 	'retentionOverrideGlobal',
+	'disappearingTtlDays',
 	'encrypted',
 	'favorite',
 ];

@@ -1,16 +1,10 @@
 import { api } from '@rocket.chat/core-services';
 import type { IMessage } from '@rocket.chat/core-typings';
 import { Messages, Rooms, Subscriptions, Uploads } from '@rocket.chat/models';
+import type { EmergencyWipeResult } from '@rocket.chat/rest-typings';
 
 import { FileUpload } from '../../lib/media/file-upload';
 import { notifyOnRoomChangedById, notifyOnSubscriptionChangedByRoomId } from '../../lib/notifyListener';
-
-export type EmergencyWipeResult = {
-	clearedMessages: number;
-	purgedTrashMessages: number;
-	deletedFiles: number;
-	roomsAffected: number;
-};
 
 const WIPE_MESSAGE_BATCH_SIZE = 1000;
 
@@ -35,12 +29,6 @@ async function deleteUploadFile(fileId: string, deletedFileIds: Set<string>): Pr
 		return 0;
 	}
 
-	const file = await Uploads.findOneById(fileId);
-	if (!file) {
-		deletedFileIds.add(fileId);
-		return 0;
-	}
-
 	const derivedFiles = await Uploads.findAllByOriginalFileId(fileId, { projection: { _id: 1 } }).toArray();
 	const idsToDelete = [fileId, ...derivedFiles.map(({ _id }) => _id)];
 	const uploadsStore = FileUpload.getStore('Uploads');
@@ -52,7 +40,7 @@ async function deleteUploadFile(fileId: string, deletedFileIds: Set<string>): Pr
 		}
 
 		deletedFileIds.add(id);
-		const existing = id === fileId ? file : await Uploads.findOneById(id);
+		const existing = await Uploads.findOneById(id);
 		if (!existing) {
 			continue;
 		}
@@ -93,19 +81,14 @@ export async function wipeWorkspaceMessages({
 
 		const ids = batch.map(({ _id }) => _id);
 		const idsByRoom = new Map<string, string[]>();
-		const visibleRoomIds = new Set<string>();
-		for (const { _id, rid, _hidden } of batch) {
+		for (const { _id, rid } of batch) {
 			affectedRooms.add(rid);
 			const roomIds = idsByRoom.get(rid) ?? [];
 			roomIds.push(_id);
 			idsByRoom.set(rid, roomIds);
-
-			if (_hidden !== true) {
-				visibleRoomIds.add(rid);
-			}
 		}
 
-		const roomsToReset = [...visibleRoomIds];
+		const roomsToReset = [...idsByRoom.keys()];
 		if (roomsToReset.length) {
 			await Promise.all([Rooms.resetLastMessageAndMsgCountByIds(roomsToReset), Subscriptions.resetUnreadByRoomIds(roomsToReset)]);
 		}

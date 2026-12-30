@@ -73,6 +73,7 @@ export async function recordEmergencyWipeFailure({ ip, useragent }: { ip: string
 		t: 'emergency-wipe.failed',
 		ts: new Date(),
 		ip,
+		actor: { type: 'system', reason: 'emergency-wipe' },
 		data: [
 			{ key: 'ip', value: ip },
 			{ key: 'useragent', value: useragent },

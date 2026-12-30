@@ -10,7 +10,7 @@ import {
 	validateInternalErrorResponse,
 	validateUnauthorizedErrorResponse,
 } from '@rocket.chat/rest-typings';
-import type { EmergencyWipeLastRun } from '@rocket.chat/rest-typings';
+import type { EmergencyWipeLastRun, EmergencyWipeResult } from '@rocket.chat/rest-typings';
 
 import { EMERGENCY_WIPE_ENABLED_SETTING, EMERGENCY_WIPE_PASSWORD_HASH_SETTING } from '../../custom/emergency-wipe/constants';
 import { hashEmergencyWipePassword, verifyEmergencyWipePassword } from '../../custom/emergency-wipe/password';
@@ -30,13 +30,7 @@ const emergencyWipeSuccessResponseSchema = ajv.compile<void>({
 	additionalProperties: false,
 });
 
-const emergencyWipeResponseSchema = ajv.compile<{
-	success: true;
-	clearedMessages: number;
-	purgedTrashMessages: number;
-	deletedFiles: number;
-	roomsAffected: number;
-}>({
+const emergencyWipeResponseSchema = ajv.compile<EmergencyWipeResult & { success: true }>({
 	type: 'object',
 	properties: {
 		success: { type: 'boolean', enum: [true] },

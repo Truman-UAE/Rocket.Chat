@@ -14,6 +14,6 @@ Each custom requirement lives in `REQ-xxx.md`, created from `_TEMPLATE.md`.
 
 | REQ | Title | Door | Status |
 |---|---|---|---|
-| [REQ-001](REQ-001.md) | Tin nhắn tự xoá sau một khoảng thời gian | two-way | draft |
+| [REQ-001](REQ-001.md) | Tin nhắn tự xoá sau một khoảng thời gian | two-way | merged (PR #1) |
 | [REQ-002](REQ-002.md) | Đặt password để tự động khoá màn hình app | two-way | draft |
 | [REQ-003](REQ-003.md) | Mật khẩu xoá toàn bộ nội dung tin nhắn khẩn cấp | one-way | draft |

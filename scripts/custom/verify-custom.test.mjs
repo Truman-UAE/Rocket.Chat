@@ -250,6 +250,32 @@ test('cli: [allow-ee] on the base branch does not leak into feature commits', ()
 	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x\.ts/);
 });
 
+test('cli: renaming a file out of ee/ still counts as touching EE', () => {
+	const repo = gitFixture();
+	write(repo.root, 'ee/x.ts', 'export {};\n');
+	repo.commit('add ee');
+	repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+	mkdirSync(join(repo.root, 'packages'), { recursive: true });
+	repo.git('mv', 'ee/x.ts', 'packages/x.ts');
+	repo.commit('move ee out');
+	const result = repo.run();
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x\.ts/);
+});
+
+test('cli: renaming a custom e2e spec into place checks it as added', () => {
+	const repo = gitFixture();
+	write(repo.root, 'apps/meteor/tests/e2e/old.spec.ts', '');
+	repo.commit('old spec');
+	repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+	mkdirSync(join(repo.root, 'apps/meteor/tests/e2e/custom'), { recursive: true });
+	repo.git('mv', 'apps/meteor/tests/e2e/old.spec.ts', 'apps/meteor/tests/e2e/custom/req-001.spec.ts');
+	repo.commit('move spec');
+	const result = repo.run();
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /FAIL custom-tests:.*req-001\.spec\.ts: no test/);
+});
+
 test('cli: non-ASCII EE paths are still caught (quotepath off)', () => {
 	const repo = gitFixture();
 	write(repo.root, 'ee/x-é.ts', 'export {};\n');

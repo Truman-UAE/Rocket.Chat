@@ -34,6 +34,7 @@ This fork builds a custom product on top of Rocket.Chat. Upstream conventions st
 
 ## Verification (run before saying "done")
 
+- Runbook + feature map + timings: `docs/custom/verify.md`; skill: `.claude/skills/rc-verify/SKILL.md`.
 - Lint/format: `yarn lint`, `yarn format:check`
 - Unit: `yarn testunit`; in `apps/meteor`: `.testunit:server`, `.testapi`
 - E2E: start app with `TEST_MODE=true yarn dev`; in `apps/meteor`: `yarn test:e2e ./tests/e2e/<spec>.ts`

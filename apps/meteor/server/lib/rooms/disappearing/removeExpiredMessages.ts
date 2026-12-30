@@ -1,8 +1,10 @@
 import { api } from '@rocket.chat/core-services';
+import { Logger } from '@rocket.chat/logger';
 import { Messages, ReadReceipts, ReadReceiptsArchive, Rooms } from '@rocket.chat/models';
 
 import { notifyOnRoomChangedById } from '../../notifyListener';
 
+const logger = new Logger('DisappearingMessages');
 const BATCH_SIZE = 1000;
 
 async function removeExpiredBatch(now: Date): Promise<number> {
@@ -25,7 +27,15 @@ async function removeExpiredBatch(now: Date): Promise<number> {
 
 	let removed = 0;
 	for (const [rid, ids] of idsByRid) {
-		const { deletedCount } = await Messages.removeByIds(ids);
+		let deletedCount: number;
+		try {
+			const result = await Messages.removeByIds(ids);
+			deletedCount = result.deletedCount;
+		} catch (err) {
+			logger.error({ msg: 'Failed to delete expired messages', rid, err });
+			continue;
+		}
+
 		if (!deletedCount) {
 			continue;
 		}
@@ -40,12 +50,22 @@ async function removeExpiredBatch(now: Date): Promise<number> {
 			users: [],
 			ids,
 		});
-		await ReadReceipts.removeByMessageIds(ids);
-		await ReadReceiptsArchive.removeByMessageIds(ids);
 
-		const lastMessage = await Messages.getLastVisibleUserMessageSentByRoomId(rid);
-		await Rooms.resetLastMessageById(rid, lastMessage, -deletedCount);
-		void notifyOnRoomChangedById(rid);
+		try {
+			await ReadReceipts.removeByMessageIds(ids);
+			await ReadReceiptsArchive.removeByMessageIds(ids);
+		} catch (err) {
+			logger.error({ msg: 'Failed to remove read receipts of expired messages', rid, err });
+		}
+
+		try {
+			const lastMessage = await Messages.getLastVisibleUserMessageSentByRoomId(rid);
+			await Rooms.resetLastMessageById(rid, lastMessage, -deletedCount);
+		} catch (err) {
+			logger.error({ msg: 'Failed to update room metadata after removing expired messages', rid, err });
+		} finally {
+			void notifyOnRoomChangedById(rid);
+		}
 	}
 
 	return removed;

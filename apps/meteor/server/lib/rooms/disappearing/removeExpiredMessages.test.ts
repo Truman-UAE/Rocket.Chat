@@ -82,6 +82,31 @@ describe('removeExpiredMessages', () => {
 		expect(notifyOnRoomChangedByIdMock.getCalls().map((call) => call.args[0])).to.deep.equal(['r1', 'r2']);
 	});
 
+	it('finishes the other rooms when cleanup fails for one room', async () => {
+		const now = new Date('2026-01-01T00:00:00.000Z');
+		modelsMock.Messages.findExpiredByExpiresAt.returns(
+			cursorOf([
+				{ _id: 'm1', rid: 'r1' },
+				{ _id: 'm2', rid: 'r2' },
+			]),
+		);
+		modelsMock.ReadReceipts.removeByMessageIds.withArgs(['m1']).rejects(new Error('read receipts failed'));
+
+		const removed = await removeExpiredMessages(now);
+
+		expect(removed).to.equal(2);
+		expect(modelsMock.Messages.removeByIds.getCalls().map((call) => call.args[0])).to.deep.equal([['m1'], ['m2']]);
+		expect(broadcastMock.getCalls().map((call) => [call.args[1], call.args[2].ids])).to.deep.equal([
+			['r1', ['m1']],
+			['r2', ['m2']],
+		]);
+		expect(modelsMock.Rooms.resetLastMessageById.getCalls().map((call) => [call.args[0], call.args[2]])).to.deep.equal([
+			['r1', -1],
+			['r2', -1],
+		]);
+		expect(notifyOnRoomChangedByIdMock.getCalls().map((call) => call.args[0])).to.deep.equal(['r1', 'r2']);
+	});
+
 	it('does nothing when no message has expired', async () => {
 		expect(await removeExpiredMessages()).to.equal(0);
 		expect(modelsMock.Messages.removeByIds.called).to.be.false;

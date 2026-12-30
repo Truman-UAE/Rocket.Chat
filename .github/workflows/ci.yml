@@ -168,8 +168,9 @@ jobs:
       #   all      - build no fips images and run no fips tests
       #   ui-suite - build the images, run the api suites, skip the expensive UI shards (default)
       #   none     - skip nothing, the full fips suite runs
-      # Forks skip 'all': the fips base image (rocketchat/dhi-node) sits in a private DockerHub
-      # repo and secrets are unavailable to forks, so the pull could never succeed.
+      # Forks skip 'all' (including same-repo PRs on a fork): the fips base image
+      # (rocketchat/dhi-node) sits in a private DockerHub repo and secrets are unavailable
+      # to forks, so the pull could never succeed.
       - id: fips
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -179,7 +180,7 @@ jobs:
           HAS_FIPS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'fips') }}
         run: |
           if [[ "$EVENT_NAME" == 'pull_request' ]]; then
-            if [[ "$PR_HEAD_REPO" == "$BASE_REPO" ]]; then
+            if [[ "$PR_HEAD_REPO" == "$BASE_REPO" && "$REPO_IS_FORK" != 'true' ]]; then
               IS_FORK='false'
             else
               IS_FORK='true'

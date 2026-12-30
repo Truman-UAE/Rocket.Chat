@@ -24,6 +24,7 @@ git push origin main
 
 Rules:
 
+- Upstream sync merges that touch `ee/` need `[allow-ee]` in the merge commit message (e.g. `git merge -m 'sync upstream [allow-ee]' upstream/develop`) so the push-on-main `verify:custom` boundary check passes.
 - Never edit `ee/` or `apps/meteor/ee/` for CE features; conflicts there are resolved upstream-first.
 - Custom core edits must be listed in the REQ so sync conflicts are easy to resolve.
 - If `main` is behind `upstream/develop` by more than ~1 week, open a sync task (outer loop).

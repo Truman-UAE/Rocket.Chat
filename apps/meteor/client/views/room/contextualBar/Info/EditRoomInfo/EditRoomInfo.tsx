@@ -180,7 +180,9 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 			disappearingTtlDays,
 			...formData
 		}: EditRoomInfoFormData) => {
-			const data = getDirtyFields<Partial<Omit<typeof defaultValues, 'disappearingTtlDays'>>>(formData, dirtyFields);
+			const dirtyFieldsWithoutTtl = { ...dirtyFields };
+			delete dirtyFieldsWithoutTtl.disappearingTtlDays;
+			const data = getDirtyFields<Partial<Omit<typeof defaultValues, 'disappearingTtlDays'>>>(formData, dirtyFieldsWithoutTtl);
 			delete data.archived;
 
 			try {

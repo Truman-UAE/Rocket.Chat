@@ -1,3 +1,4 @@
+import { DISAPPEARING_MESSAGE_TTL_DAYS } from '@rocket.chat/core-typings';
 import type { IRoomWithRetentionPolicy, RoomType, MessageTypesValues, DisappearingMessageTtlDays } from '@rocket.chat/core-typings';
 import { usePermission } from '@rocket.chat/ui-contexts';
 import { useMemo } from 'react';
@@ -30,6 +31,11 @@ export type EditRoomInfoFormData = {
 	showDiscussions: boolean;
 	joinCode: string;
 	systemMessages: MessageTypesValues[];
+};
+
+const toDisappearingTtlFormValue = (ttlDays: number | undefined): '0' | `${DisappearingMessageTtlDays}` => {
+	const allowed = DISAPPEARING_MESSAGE_TTL_DAYS.find((days) => days === ttlDays);
+	return allowed ? `${allowed}` : '0';
 };
 
 export const useEditRoomInitialValues = (room: IRoomWithRetentionPolicy): Partial<EditRoomInfoFormData> => {
@@ -67,7 +73,7 @@ export const useEditRoomInitialValues = (room: IRoomWithRetentionPolicy): Partia
 			systemMessages: Array.isArray(sysMes) ? sysMes : [],
 			hideSysMes: Array.isArray(sysMes) ? !!sysMes?.length : !!sysMes,
 			encrypted,
-			disappearingTtlDays: String(disappearing?.ttlDays ?? 0) as '0' | `${DisappearingMessageTtlDays}`,
+			disappearingTtlDays: toDisappearingTtlFormValue(disappearing?.ttlDays),
 			...(canEditRoomRetentionPolicy &&
 				retentionPolicy?.enabled && {
 					retentionEnabled: retention?.enabled ?? retentionPolicy.isActive,

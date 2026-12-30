@@ -25,6 +25,7 @@ export type EditRoomInfoFormData = {
 	retentionExcludePinned: boolean;
 	retentionFilesOnly: boolean;
 	retentionIgnoreThreads: boolean;
+	disappearingTtlDays: string;
 	showChannels: boolean;
 	showDiscussions: boolean;
 	joinCode: string;
@@ -35,7 +36,20 @@ export const useEditRoomInitialValues = (room: IRoomWithRetentionPolicy): Partia
 	const retentionPolicy = useRetentionPolicy(room);
 	const canEditRoomRetentionPolicy = usePermission('edit-room-retention-policy', room._id);
 
-	const { t, ro, archived, topic, description, announcement, joinCodeRequired, sysMes, encrypted, retention, reactWhenReadOnly } = room;
+	const {
+		t,
+		ro,
+		archived,
+		topic,
+		description,
+		announcement,
+		joinCodeRequired,
+		sysMes,
+		encrypted,
+		retention,
+		reactWhenReadOnly,
+		disappearing,
+	} = room;
 
 	return useMemo(
 		(): Partial<EditRoomInfoFormData> => ({
@@ -53,6 +67,7 @@ export const useEditRoomInitialValues = (room: IRoomWithRetentionPolicy): Partia
 			systemMessages: Array.isArray(sysMes) ? sysMes : [],
 			hideSysMes: Array.isArray(sysMes) ? !!sysMes?.length : !!sysMes,
 			encrypted,
+			disappearingTtlDays: String(disappearing?.ttlDays ?? 0),
 			...(canEditRoomRetentionPolicy &&
 				retentionPolicy?.enabled && {
 					retentionEnabled: retention?.enabled ?? retentionPolicy.isActive,
@@ -67,6 +82,7 @@ export const useEditRoomInitialValues = (room: IRoomWithRetentionPolicy): Partia
 			announcement,
 			archived,
 			description,
+			disappearing,
 			joinCodeRequired,
 			retention,
 			retentionPolicy,

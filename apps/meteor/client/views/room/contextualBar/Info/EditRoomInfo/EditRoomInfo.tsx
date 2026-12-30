@@ -22,6 +22,7 @@ import {
 	TextAreaInput,
 	AccordionItem,
 	Text,
+	Select,
 } from '@rocket.chat/fuselage';
 import { useStableCallback } from '@rocket.chat/fuselage-hooks';
 import {
@@ -106,6 +107,23 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 
 	const sysMesOptions: SelectOption[] = useMemo(() => MessageTypesValues.map(({ key, i18nLabel }) => [key, t(i18nLabel)]), [t]);
 
+	const disappearingEnabled = useSetting('Custom_DisappearingMessages_Enabled', true);
+	const showDisappearingMessages = disappearingEnabled && (room.t === 'c' || room.t === 'p');
+
+	const disappearingOptions = useMemo<SelectOption[]>(
+		() => [
+			['0', t('Off')],
+			['1', t('Disappearing_messages_1_day')],
+			['3', t('Disappearing_messages_3_days')],
+			['7', t('Disappearing_messages_1_week')],
+			['14', t('Disappearing_messages_2_weeks')],
+			['30', t('Disappearing_messages_1_month')],
+			['180', t('Disappearing_messages_6_months')],
+			['365', t('Disappearing_messages_1_year')],
+		],
+		[t],
+	);
+
 	const { isDirty: isRoomNameDirty } = getFieldState('roomName');
 
 	const watched = useWatch({ control });
@@ -152,9 +170,10 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 			retentionExcludePinned,
 			retentionFilesOnly,
 			retentionIgnoreThreads,
+			disappearingTtlDays,
 			...formData
 		}: EditRoomInfoFormData) => {
-			const data = getDirtyFields<Partial<typeof defaultValues>>(formData, dirtyFields);
+			const data = getDirtyFields<Partial<Omit<typeof defaultValues, 'disappearingTtlDays'>>>(formData, dirtyFields);
 			delete data.archived;
 
 			try {
@@ -167,6 +186,7 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 					}),
 					retentionEnabled,
 					retentionOverrideGlobal,
+					...(showDisappearingMessages && { disappearingTtlDays: Number(disappearingTtlDays) || null }),
 					...(retentionEnabled &&
 						retentionOverrideGlobal && {
 							retentionMaxAge,
@@ -245,6 +265,7 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 	const retentionExcludePinnedField = useId();
 	const retentionFilesOnlyField = useId();
 	const retentionIgnoreThreads = useId();
+	const disappearingTtlDaysField = useId();
 
 	const showAdvancedSettings = canViewReadOnly || readOnly || canViewArchived || canViewJoinCode || canViewHideSysMes;
 	const showRetentionPolicy = canEditRoomRetentionPolicy && retentionPolicy?.enabled;
@@ -386,6 +407,31 @@ const EditRoomInfo = ({ room, onClickClose, onClickBack }: EditRoomInfoProps) =>
 						</Field>
 					)}
 				</FieldGroup>
+				{showDisappearingMessages && (
+					<FieldGroup>
+						<Field>
+							<FieldLabel htmlFor={disappearingTtlDaysField}>{t('Disappearing_messages')}</FieldLabel>
+							<FieldRow>
+								<Controller
+									control={control}
+									name='disappearingTtlDays'
+									render={({ field }) => (
+										<Select
+											id={disappearingTtlDaysField}
+											{...field}
+											options={disappearingOptions}
+											placeholder={t('Disappearing_messages')}
+											aria-describedby={`${disappearingTtlDaysField}-hint`}
+										/>
+									)}
+								/>
+							</FieldRow>
+							<FieldRow>
+								<FieldHint id={`${disappearingTtlDaysField}-hint`}>{t('Disappearing_messages_hint')}</FieldHint>
+							</FieldRow>
+						</Field>
+					</FieldGroup>
+				)}
 				{showAccordion && (
 					<Accordion>
 						{showAdvancedSettings && (

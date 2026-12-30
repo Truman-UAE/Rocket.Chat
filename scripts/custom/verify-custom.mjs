@@ -81,10 +81,11 @@ export const checkCustomTests = (root, { changedFiles, addedFiles }) => {
 const git = (root, args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });
 
 export const getChangedFiles = (root, base) => {
-	const committed = git(root, ['diff', '--name-only', `${base}...HEAD`])
+	const diff = (...extra) => git(root, ['-c', 'core.quotepath=false', 'diff', '--name-only', ...extra, `${base}...HEAD`]);
+	const committed = diff()
 		.split('\n')
 		.filter(Boolean);
-	const added = git(root, ['diff', '--name-only', '--diff-filter=A', `${base}...HEAD`])
+	const added = diff('--diff-filter=A')
 		.split('\n')
 		.filter(Boolean);
 	return { changedFiles: committed, addedFiles: added };

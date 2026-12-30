@@ -241,12 +241,22 @@ test('cli: [allow-ee] on the base branch does not leak into feature commits', ()
 	repo.git('checkout', 'main');
 	write(repo.root, 'docs/note.md', 'x\n');
 	repo.commit('other PR [allow-ee]');
+	repo.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 	repo.git('checkout', 'feat');
 	write(repo.root, 'ee/x.ts', 'export {};\n');
 	repo.commit('touch ee');
 	const result = repo.run();
 	assert.equal(result.status, 1);
 	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x\.ts/);
+});
+
+test('cli: non-ASCII EE paths are still caught (quotepath off)', () => {
+	const repo = gitFixture();
+	write(repo.root, 'ee/x-é.ts', 'export {};\n');
+	repo.commit('touch ee');
+	const result = repo.run();
+	assert.equal(result.status, 1);
+	assert.match(result.stdout, /FAIL boundary: touches EE path: ee\/x-é\.ts/);
 });
 
 test('cli: script invoked through a symlink still runs', () => {

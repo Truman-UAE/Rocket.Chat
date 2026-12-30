@@ -1,4 +1,4 @@
-import { MAX_PBKDF2_ITERATIONS } from './hash';
+import { APP_LOCK_ALGORITHM, MAX_PBKDF2_ITERATIONS, type AppLockPasswordHash } from './hash';
 
 export const APP_LOCK_STORAGE_PREFIX = 'Custom_AppLock';
 
@@ -9,12 +9,8 @@ export const DEFAULT_APP_LOCK_TIMEOUT_MINUTES: AppLockTimeout = 5;
 export const MIN_APP_LOCK_PASSWORD_LENGTH = 6;
 export const MAX_APP_LOCK_PASSWORD_LENGTH = 128;
 
-export type AppLockRecord = {
+export type AppLockRecord = AppLockPasswordHash & {
 	version: 1;
-	algorithm: 'PBKDF2-SHA-256';
-	iterations: number;
-	salt: string;
-	hash: string;
 	timeoutMinutes: AppLockTimeout;
 	lockOnHidden: boolean;
 	resetAt: number;
@@ -76,7 +72,7 @@ export const readAppLockRecord = (userId: string): AppLockRecord | null => {
 	}
 
 	const value = parsed as Record<string, unknown>;
-	if (value.version !== 1 || value.algorithm !== 'PBKDF2-SHA-256') {
+	if (value.version !== 1 || value.algorithm !== APP_LOCK_ALGORITHM) {
 		return null;
 	}
 	if (
@@ -93,7 +89,7 @@ export const readAppLockRecord = (userId: string): AppLockRecord | null => {
 
 	return {
 		version: 1,
-		algorithm: 'PBKDF2-SHA-256',
+		algorithm: APP_LOCK_ALGORITHM,
 		iterations: value.iterations,
 		salt: value.salt,
 		hash: value.hash,

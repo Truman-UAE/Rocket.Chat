@@ -95,6 +95,9 @@ const AccountAppLockRoute = () => {
 	};
 
 	const handleRemove = () => {
+		if (saving) {
+			return;
+		}
 		removeConfig();
 		setPassword('');
 		setConfirmPassword('');
@@ -162,7 +165,11 @@ const AccountAppLockRoute = () => {
 			</PageScrollableContentWithShadow>
 			<PageFooter isDirty={isDirty || configured}>
 				<ButtonGroup>
-					{configured && <Button onClick={handleRemove}>{t('App_lock_remove')}</Button>}
+					{configured && (
+						<Button disabled={saving} onClick={handleRemove}>
+							{t('App_lock_remove')}
+						</Button>
+					)}
 					<Button variant='primary' loading={saving} onClick={handleSave}>
 						{t('Save_changes')}
 					</Button>

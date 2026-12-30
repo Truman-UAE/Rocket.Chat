@@ -4,7 +4,7 @@ import type { IUser } from '@rocket.chat/core-typings';
 import { renderHook, act } from '@testing-library/react';
 
 import { hashPassword } from './hash';
-import { readAppLockRecord, writeAppLockRecord, writeLocked } from './storage';
+import { appLockLockedKey, readAppLockRecord, readLocked, writeAppLockRecord, writeLocked } from './storage';
 import { useAppLock } from './useAppLock';
 
 if (!globalThis.crypto?.subtle) {
@@ -192,6 +192,37 @@ describe('useAppLock', () => {
 		const { result } = renderHook(() => useAppLock());
 
 		expect(result.current.configured).toBe(true);
+	});
+
+	it('saves and removes the configuration', async () => {
+		const { result } = renderHook(() => useAppLock());
+
+		await act(async () => {
+			await result.current.saveConfig('secret-123', { timeoutMinutes: 15, lockOnHidden: true });
+		});
+
+		expect(result.current.configured).toBe(true);
+		expect(readAppLockRecord(USER_ID)).toMatchObject({ timeoutMinutes: 15, lockOnHidden: true, resetAt: 0 });
+
+		act(() => {
+			result.current.removeConfig();
+		});
+
+		expect(result.current.configured).toBe(false);
+		expect(readAppLockRecord(USER_ID)).toBeNull();
+		expect(readLocked(USER_ID)).toBe(false);
+	});
+
+	it('syncs the locked state from another tab', () => {
+		writeAppLockRecord(USER_ID, record);
+		const { result } = renderHook(() => useAppLock());
+
+		act(() => {
+			writeLocked(USER_ID, true);
+			window.dispatchEvent(new StorageEvent('storage', { key: appLockLockedKey(USER_ID), newValue: '1' }));
+		});
+
+		expect(result.current.locked).toBe(true);
 	});
 
 	it('unlocks with the correct password and rejects a wrong one', async () => {

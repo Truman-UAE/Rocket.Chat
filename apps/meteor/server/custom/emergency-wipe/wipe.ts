@@ -3,6 +3,7 @@ import type { IMessage } from '@rocket.chat/core-typings';
 import { Messages, Rooms, Subscriptions, Uploads } from '@rocket.chat/models';
 import type { EmergencyWipeResult } from '@rocket.chat/rest-typings';
 
+import { SystemLogger } from '../../lib/logger/system';
 import { FileUpload } from '../../lib/media/file-upload';
 import { notifyOnRoomChangedById, notifyOnSubscriptionChangedByRoomId } from '../../lib/notifyListener';
 
@@ -45,8 +46,12 @@ async function deleteUploadFile(fileId: string, deletedFileIds: Set<string>): Pr
 			continue;
 		}
 
-		await uploadsStore.deleteById(id);
-		deletedFiles += 1;
+		try {
+			await uploadsStore.deleteById(id);
+			deletedFiles += 1;
+		} catch (err) {
+			SystemLogger.error({ msg: 'Failed to delete upload file during emergency wipe', fileId: id, err });
+		}
 	}
 
 	return deletedFiles;
@@ -115,8 +120,11 @@ export async function wipeWorkspaceMessages({
 		}
 	}
 
-	for await (const trashMessage of Messages.findTrashFileRefs()) {
-		await deleteMessageFiles(trashMessage);
+	const trashFiles = Messages.findTrashFileRefs();
+	if (trashFiles) {
+		for await (const trashMessage of trashFiles) {
+			await deleteMessageFiles(trashMessage);
+		}
 	}
 
 	const trashResult = await Messages.trashDeleteMany();

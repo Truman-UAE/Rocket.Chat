@@ -24,6 +24,7 @@ test.describe.serial('REQ-003 emergency wipe', () => {
 	test.beforeAll(async ({ api, request }) => {
 		const flagResponse = await setSettingValueById(api, 'Custom_EmergencyWipe_Enabled', true);
 		expect(flagResponse.status()).toBe(200);
+		await setSettingValueById(api, 'Deployment_FingerPrint_Verified', true);
 
 		const { channel } = await createTargetChannelAndReturnFullRoom(api);
 		roomId = channel._id;
@@ -83,7 +84,7 @@ test.describe.serial('REQ-003 emergency wipe', () => {
 		expect(messages.some((message) => message.msg === MESSAGE_TEXT)).toBeTruthy();
 	});
 
-	test('anonymous emergency screen wipes content, trash and files with the right password', async ({ browser, api }) => {
+	test('anonymous emergency screen wipes content, trash and files with the right password', async ({ browser, api }, testInfo) => {
 		const anonymousContext = await browser.newContext({ baseURL: BASE_URL });
 
 		try {
@@ -100,6 +101,7 @@ test.describe.serial('REQ-003 emergency wipe', () => {
 			await passwordInput.fill(EMERGENCY_WIPE_PASSWORD);
 			await submitButton.click();
 			await expect(page.locator('[data-qa="emergency-wipe-success"]')).toBeVisible();
+			await page.screenshot({ path: testInfo.outputPath('req-003-wipe-success.png') });
 		} finally {
 			await anonymousContext.close();
 		}

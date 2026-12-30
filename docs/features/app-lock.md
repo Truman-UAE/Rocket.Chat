@@ -16,6 +16,7 @@ Users can lock the web/desktop client with a password of their own after a perio
 - Locking is UI-only: clearing `localStorage` or using devtools bypasses it, and it does not protect against someone with access to the machine.
 - Multi-tab `storage` synchronization and the desktop webview are implemented but not covered by e2e tests; desktop multiple-window/multi-account behavior is unverified.
 - No delay or limit on wrong password attempts.
+- PBKDF2 uses 310k iterations and the minimum password length is 6, both below current OWASP guidance (600k / 8); kept per the Gate 1 decision, and the record stores `iterations` so the work factor can be raised without invalidating existing hashes.
 - System sleep locks on return (wall-clock based); moving the system clock backwards can delay locking.
 - Disabling `Custom_AppLock_Enabled` hides and ignores the lock without freeing the stored record; re-enabling the flag applies the stored record again.
 - Only English strings are added; other locales fall back to `en`.
